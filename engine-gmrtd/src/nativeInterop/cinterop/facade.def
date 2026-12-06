@@ -1,0 +1,3 @@
+language = Objective-C
+modules = Facade
+package = io.github.alvaroq.nfcdocumentreader.gmrtd.binding

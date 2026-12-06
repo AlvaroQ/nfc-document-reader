@@ -1,0 +1,714 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <io.github.alvaroq:nfc-document-reader-core>
+open annotation class io.github.alvaroq.nfcdocumentreader.engine/EngineApi : kotlin/Annotation { // io.github.alvaroq.nfcdocumentreader.engine/EngineApi|null[0]
+    constructor <init>() // io.github.alvaroq.nfcdocumentreader.engine/EngineApi.<init>|<init>(){}[0]
+}
+
+final enum class io.github.alvaroq.nfcdocumentreader.ios/IosPolling : kotlin/Enum<io.github.alvaroq.nfcdocumentreader.ios/IosPolling> { // io.github.alvaroq.nfcdocumentreader.ios/IosPolling|null[0]
+    enum entry ISO14443 // io.github.alvaroq.nfcdocumentreader.ios/IosPolling.ISO14443|null[0]
+    enum entry PACE // io.github.alvaroq.nfcdocumentreader.ios/IosPolling.PACE|null[0]
+
+    final val entries // io.github.alvaroq.nfcdocumentreader.ios/IosPolling.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.alvaroq.nfcdocumentreader.ios/IosPolling> // io.github.alvaroq.nfcdocumentreader.ios/IosPolling.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.alvaroq.nfcdocumentreader.ios/IosPolling // io.github.alvaroq.nfcdocumentreader.ios/IosPolling.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.alvaroq.nfcdocumentreader.ios/IosPolling> // io.github.alvaroq.nfcdocumentreader.ios/IosPolling.values|values#static(){}[0]
+}
+
+final enum class io.github.alvaroq.nfcdocumentreader.mrz/MrzFormat : kotlin/Enum<io.github.alvaroq.nfcdocumentreader.mrz/MrzFormat> { // io.github.alvaroq.nfcdocumentreader.mrz/MrzFormat|null[0]
+    enum entry TD1 // io.github.alvaroq.nfcdocumentreader.mrz/MrzFormat.TD1|null[0]
+    enum entry TD2 // io.github.alvaroq.nfcdocumentreader.mrz/MrzFormat.TD2|null[0]
+    enum entry TD3 // io.github.alvaroq.nfcdocumentreader.mrz/MrzFormat.TD3|null[0]
+
+    final val entries // io.github.alvaroq.nfcdocumentreader.mrz/MrzFormat.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.alvaroq.nfcdocumentreader.mrz/MrzFormat> // io.github.alvaroq.nfcdocumentreader.mrz/MrzFormat.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.alvaroq.nfcdocumentreader.mrz/MrzFormat // io.github.alvaroq.nfcdocumentreader.mrz/MrzFormat.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.alvaroq.nfcdocumentreader.mrz/MrzFormat> // io.github.alvaroq.nfcdocumentreader.mrz/MrzFormat.values|values#static(){}[0]
+}
+
+final enum class io.github.alvaroq.nfcdocumentreader/AccessProtocol : kotlin/Enum<io.github.alvaroq.nfcdocumentreader/AccessProtocol> { // io.github.alvaroq.nfcdocumentreader/AccessProtocol|null[0]
+    enum entry BAC // io.github.alvaroq.nfcdocumentreader/AccessProtocol.BAC|null[0]
+    enum entry PACE // io.github.alvaroq.nfcdocumentreader/AccessProtocol.PACE|null[0]
+
+    final val entries // io.github.alvaroq.nfcdocumentreader/AccessProtocol.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.alvaroq.nfcdocumentreader/AccessProtocol> // io.github.alvaroq.nfcdocumentreader/AccessProtocol.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.alvaroq.nfcdocumentreader/AccessProtocol // io.github.alvaroq.nfcdocumentreader/AccessProtocol.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.alvaroq.nfcdocumentreader/AccessProtocol> // io.github.alvaroq.nfcdocumentreader/AccessProtocol.values|values#static(){}[0]
+}
+
+final enum class io.github.alvaroq.nfcdocumentreader/BacFallback : kotlin/Enum<io.github.alvaroq.nfcdocumentreader/BacFallback> { // io.github.alvaroq.nfcdocumentreader/BacFallback|null[0]
+    enum entry ALWAYS // io.github.alvaroq.nfcdocumentreader/BacFallback.ALWAYS|null[0]
+    enum entry NEVER // io.github.alvaroq.nfcdocumentreader/BacFallback.NEVER|null[0]
+    enum entry WHEN_PACE_FAILS_WITHOUT_REJECTION // io.github.alvaroq.nfcdocumentreader/BacFallback.WHEN_PACE_FAILS_WITHOUT_REJECTION|null[0]
+
+    final val entries // io.github.alvaroq.nfcdocumentreader/BacFallback.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.alvaroq.nfcdocumentreader/BacFallback> // io.github.alvaroq.nfcdocumentreader/BacFallback.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.alvaroq.nfcdocumentreader/BacFallback // io.github.alvaroq.nfcdocumentreader/BacFallback.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.alvaroq.nfcdocumentreader/BacFallback> // io.github.alvaroq.nfcdocumentreader/BacFallback.values|values#static(){}[0]
+}
+
+final enum class io.github.alvaroq.nfcdocumentreader/BiometricEncoding : kotlin/Enum<io.github.alvaroq.nfcdocumentreader/BiometricEncoding> { // io.github.alvaroq.nfcdocumentreader/BiometricEncoding|null[0]
+    enum entry ISO_19794_5 // io.github.alvaroq.nfcdocumentreader/BiometricEncoding.ISO_19794_5|null[0]
+    enum entry ISO_39794_5 // io.github.alvaroq.nfcdocumentreader/BiometricEncoding.ISO_39794_5|null[0]
+    enum entry UNKNOWN // io.github.alvaroq.nfcdocumentreader/BiometricEncoding.UNKNOWN|null[0]
+
+    final val entries // io.github.alvaroq.nfcdocumentreader/BiometricEncoding.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.alvaroq.nfcdocumentreader/BiometricEncoding> // io.github.alvaroq.nfcdocumentreader/BiometricEncoding.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.alvaroq.nfcdocumentreader/BiometricEncoding // io.github.alvaroq.nfcdocumentreader/BiometricEncoding.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.alvaroq.nfcdocumentreader/BiometricEncoding> // io.github.alvaroq.nfcdocumentreader/BiometricEncoding.values|values#static(){}[0]
+}
+
+final enum class io.github.alvaroq.nfcdocumentreader/CheckReason : kotlin/Enum<io.github.alvaroq.nfcdocumentreader/CheckReason> { // io.github.alvaroq.nfcdocumentreader/CheckReason|null[0]
+    enum entry CERTIFICATE_NOT_VALID // io.github.alvaroq.nfcdocumentreader/CheckReason.CERTIFICATE_NOT_VALID|null[0]
+    enum entry DATA_UNREADABLE // io.github.alvaroq.nfcdocumentreader/CheckReason.DATA_UNREADABLE|null[0]
+    enum entry MISMATCH // io.github.alvaroq.nfcdocumentreader/CheckReason.MISMATCH|null[0]
+    enum entry NONE // io.github.alvaroq.nfcdocumentreader/CheckReason.NONE|null[0]
+    enum entry NOT_SUPPORTED_BY_DOCUMENT // io.github.alvaroq.nfcdocumentreader/CheckReason.NOT_SUPPORTED_BY_DOCUMENT|null[0]
+    enum entry NOT_SUPPORTED_BY_ENGINE // io.github.alvaroq.nfcdocumentreader/CheckReason.NOT_SUPPORTED_BY_ENGINE|null[0]
+    enum entry NO_MATCHING_TRUST_ANCHOR // io.github.alvaroq.nfcdocumentreader/CheckReason.NO_MATCHING_TRUST_ANCHOR|null[0]
+    enum entry NO_TRUST_ANCHORS // io.github.alvaroq.nfcdocumentreader/CheckReason.NO_TRUST_ANCHORS|null[0]
+
+    final val entries // io.github.alvaroq.nfcdocumentreader/CheckReason.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.alvaroq.nfcdocumentreader/CheckReason> // io.github.alvaroq.nfcdocumentreader/CheckReason.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.alvaroq.nfcdocumentreader/CheckReason // io.github.alvaroq.nfcdocumentreader/CheckReason.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.alvaroq.nfcdocumentreader/CheckReason> // io.github.alvaroq.nfcdocumentreader/CheckReason.values|values#static(){}[0]
+}
+
+final enum class io.github.alvaroq.nfcdocumentreader/CheckStatus : kotlin/Enum<io.github.alvaroq.nfcdocumentreader/CheckStatus> { // io.github.alvaroq.nfcdocumentreader/CheckStatus|null[0]
+    enum entry FAILED // io.github.alvaroq.nfcdocumentreader/CheckStatus.FAILED|null[0]
+    enum entry NOT_AVAILABLE // io.github.alvaroq.nfcdocumentreader/CheckStatus.NOT_AVAILABLE|null[0]
+    enum entry PASSED // io.github.alvaroq.nfcdocumentreader/CheckStatus.PASSED|null[0]
+
+    final val entries // io.github.alvaroq.nfcdocumentreader/CheckStatus.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.alvaroq.nfcdocumentreader/CheckStatus> // io.github.alvaroq.nfcdocumentreader/CheckStatus.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.alvaroq.nfcdocumentreader/CheckStatus // io.github.alvaroq.nfcdocumentreader/CheckStatus.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.alvaroq.nfcdocumentreader/CheckStatus> // io.github.alvaroq.nfcdocumentreader/CheckStatus.values|values#static(){}[0]
+}
+
+final enum class io.github.alvaroq.nfcdocumentreader/ChipAuthenticationMethod : kotlin/Enum<io.github.alvaroq.nfcdocumentreader/ChipAuthenticationMethod> { // io.github.alvaroq.nfcdocumentreader/ChipAuthenticationMethod|null[0]
+    enum entry ACTIVE_AUTHENTICATION // io.github.alvaroq.nfcdocumentreader/ChipAuthenticationMethod.ACTIVE_AUTHENTICATION|null[0]
+    enum entry CHIP_AUTHENTICATION // io.github.alvaroq.nfcdocumentreader/ChipAuthenticationMethod.CHIP_AUTHENTICATION|null[0]
+    enum entry NONE // io.github.alvaroq.nfcdocumentreader/ChipAuthenticationMethod.NONE|null[0]
+    enum entry PACE_CAM // io.github.alvaroq.nfcdocumentreader/ChipAuthenticationMethod.PACE_CAM|null[0]
+
+    final val entries // io.github.alvaroq.nfcdocumentreader/ChipAuthenticationMethod.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.alvaroq.nfcdocumentreader/ChipAuthenticationMethod> // io.github.alvaroq.nfcdocumentreader/ChipAuthenticationMethod.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.alvaroq.nfcdocumentreader/ChipAuthenticationMethod // io.github.alvaroq.nfcdocumentreader/ChipAuthenticationMethod.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.alvaroq.nfcdocumentreader/ChipAuthenticationMethod> // io.github.alvaroq.nfcdocumentreader/ChipAuthenticationMethod.values|values#static(){}[0]
+}
+
+final enum class io.github.alvaroq.nfcdocumentreader/DataGroup : kotlin/Enum<io.github.alvaroq.nfcdocumentreader/DataGroup> { // io.github.alvaroq.nfcdocumentreader/DataGroup|null[0]
+    enum entry DG1 // io.github.alvaroq.nfcdocumentreader/DataGroup.DG1|null[0]
+    enum entry DG11 // io.github.alvaroq.nfcdocumentreader/DataGroup.DG11|null[0]
+    enum entry DG12 // io.github.alvaroq.nfcdocumentreader/DataGroup.DG12|null[0]
+    enum entry DG2 // io.github.alvaroq.nfcdocumentreader/DataGroup.DG2|null[0]
+
+    final val entries // io.github.alvaroq.nfcdocumentreader/DataGroup.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.alvaroq.nfcdocumentreader/DataGroup> // io.github.alvaroq.nfcdocumentreader/DataGroup.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val number // io.github.alvaroq.nfcdocumentreader/DataGroup.number|{}number[0]
+        final fun <get-number>(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/DataGroup.number.<get-number>|<get-number>(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.alvaroq.nfcdocumentreader/DataGroup // io.github.alvaroq.nfcdocumentreader/DataGroup.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.alvaroq.nfcdocumentreader/DataGroup> // io.github.alvaroq.nfcdocumentreader/DataGroup.values|values#static(){}[0]
+}
+
+final enum class io.github.alvaroq.nfcdocumentreader/DiagnosticStep : kotlin/Enum<io.github.alvaroq.nfcdocumentreader/DiagnosticStep> { // io.github.alvaroq.nfcdocumentreader/DiagnosticStep|null[0]
+    enum entry ACTIVE_AUTHENTICATION // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.ACTIVE_AUTHENTICATION|null[0]
+    enum entry ATTEMPT_FINISHED // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.ATTEMPT_FINISHED|null[0]
+    enum entry ATTEMPT_STARTED // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.ATTEMPT_STARTED|null[0]
+    enum entry BAC_FAILED // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.BAC_FAILED|null[0]
+    enum entry BAC_STARTED // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.BAC_STARTED|null[0]
+    enum entry BAC_SUCCEEDED // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.BAC_SUCCEEDED|null[0]
+    enum entry CHIP_AUTHENTICATION // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.CHIP_AUTHENTICATION|null[0]
+    enum entry DOCUMENT_DETECTED // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.DOCUMENT_DETECTED|null[0]
+    enum entry EXTENDED_LENGTH_FALLBACK // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.EXTENDED_LENGTH_FALLBACK|null[0]
+    enum entry FILE_READ // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.FILE_READ|null[0]
+    enum entry PACE_FAILED // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.PACE_FAILED|null[0]
+    enum entry PACE_STARTED // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.PACE_STARTED|null[0]
+    enum entry PACE_SUCCEEDED // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.PACE_SUCCEEDED|null[0]
+    enum entry PASSIVE_AUTHENTICATION // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.PASSIVE_AUTHENTICATION|null[0]
+    enum entry RETRY // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.RETRY|null[0]
+
+    final val entries // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.alvaroq.nfcdocumentreader/DiagnosticStep> // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.alvaroq.nfcdocumentreader/DiagnosticStep // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.alvaroq.nfcdocumentreader/DiagnosticStep> // io.github.alvaroq.nfcdocumentreader/DiagnosticStep.values|values#static(){}[0]
+}
+
+final enum class io.github.alvaroq.nfcdocumentreader/DocumentFile : kotlin/Enum<io.github.alvaroq.nfcdocumentreader/DocumentFile> { // io.github.alvaroq.nfcdocumentreader/DocumentFile|null[0]
+    enum entry CARD_ACCESS // io.github.alvaroq.nfcdocumentreader/DocumentFile.CARD_ACCESS|null[0]
+    enum entry COM // io.github.alvaroq.nfcdocumentreader/DocumentFile.COM|null[0]
+    enum entry DG1 // io.github.alvaroq.nfcdocumentreader/DocumentFile.DG1|null[0]
+    enum entry DG11 // io.github.alvaroq.nfcdocumentreader/DocumentFile.DG11|null[0]
+    enum entry DG12 // io.github.alvaroq.nfcdocumentreader/DocumentFile.DG12|null[0]
+    enum entry DG14 // io.github.alvaroq.nfcdocumentreader/DocumentFile.DG14|null[0]
+    enum entry DG15 // io.github.alvaroq.nfcdocumentreader/DocumentFile.DG15|null[0]
+    enum entry DG2 // io.github.alvaroq.nfcdocumentreader/DocumentFile.DG2|null[0]
+    enum entry SOD // io.github.alvaroq.nfcdocumentreader/DocumentFile.SOD|null[0]
+
+    final val entries // io.github.alvaroq.nfcdocumentreader/DocumentFile.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.alvaroq.nfcdocumentreader/DocumentFile> // io.github.alvaroq.nfcdocumentreader/DocumentFile.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.alvaroq.nfcdocumentreader/DocumentFile // io.github.alvaroq.nfcdocumentreader/DocumentFile.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.alvaroq.nfcdocumentreader/DocumentFile> // io.github.alvaroq.nfcdocumentreader/DocumentFile.values|values#static(){}[0]
+}
+
+final enum class io.github.alvaroq.nfcdocumentreader/FaceImageFormat : kotlin/Enum<io.github.alvaroq.nfcdocumentreader/FaceImageFormat> { // io.github.alvaroq.nfcdocumentreader/FaceImageFormat|null[0]
+    enum entry JPEG // io.github.alvaroq.nfcdocumentreader/FaceImageFormat.JPEG|null[0]
+    enum entry JPEG2000 // io.github.alvaroq.nfcdocumentreader/FaceImageFormat.JPEG2000|null[0]
+    enum entry UNKNOWN // io.github.alvaroq.nfcdocumentreader/FaceImageFormat.UNKNOWN|null[0]
+
+    final val entries // io.github.alvaroq.nfcdocumentreader/FaceImageFormat.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.alvaroq.nfcdocumentreader/FaceImageFormat> // io.github.alvaroq.nfcdocumentreader/FaceImageFormat.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val mimeType // io.github.alvaroq.nfcdocumentreader/FaceImageFormat.mimeType|{}mimeType[0]
+        final fun <get-mimeType>(): kotlin/String // io.github.alvaroq.nfcdocumentreader/FaceImageFormat.mimeType.<get-mimeType>|<get-mimeType>(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.alvaroq.nfcdocumentreader/FaceImageFormat // io.github.alvaroq.nfcdocumentreader/FaceImageFormat.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.alvaroq.nfcdocumentreader/FaceImageFormat> // io.github.alvaroq.nfcdocumentreader/FaceImageFormat.values|values#static(){}[0]
+}
+
+final enum class io.github.alvaroq.nfcdocumentreader/NfcAvailability : kotlin/Enum<io.github.alvaroq.nfcdocumentreader/NfcAvailability> { // io.github.alvaroq.nfcdocumentreader/NfcAvailability|null[0]
+    enum entry AVAILABLE // io.github.alvaroq.nfcdocumentreader/NfcAvailability.AVAILABLE|null[0]
+    enum entry DISABLED // io.github.alvaroq.nfcdocumentreader/NfcAvailability.DISABLED|null[0]
+    enum entry UNSUPPORTED // io.github.alvaroq.nfcdocumentreader/NfcAvailability.UNSUPPORTED|null[0]
+
+    final val entries // io.github.alvaroq.nfcdocumentreader/NfcAvailability.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.alvaroq.nfcdocumentreader/NfcAvailability> // io.github.alvaroq.nfcdocumentreader/NfcAvailability.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.alvaroq.nfcdocumentreader/NfcAvailability // io.github.alvaroq.nfcdocumentreader/NfcAvailability.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.alvaroq.nfcdocumentreader/NfcAvailability> // io.github.alvaroq.nfcdocumentreader/NfcAvailability.values|values#static(){}[0]
+}
+
+final enum class io.github.alvaroq.nfcdocumentreader/ReadProgress : kotlin/Enum<io.github.alvaroq.nfcdocumentreader/ReadProgress> { // io.github.alvaroq.nfcdocumentreader/ReadProgress|null[0]
+    enum entry OPENING // io.github.alvaroq.nfcdocumentreader/ReadProgress.OPENING|null[0]
+    enum entry READING_DATA // io.github.alvaroq.nfcdocumentreader/ReadProgress.READING_DATA|null[0]
+    enum entry READING_PHOTO // io.github.alvaroq.nfcdocumentreader/ReadProgress.READING_PHOTO|null[0]
+    enum entry VERIFYING // io.github.alvaroq.nfcdocumentreader/ReadProgress.VERIFYING|null[0]
+    enum entry WAITING_FOR_DOCUMENT // io.github.alvaroq.nfcdocumentreader/ReadProgress.WAITING_FOR_DOCUMENT|null[0]
+
+    final val entries // io.github.alvaroq.nfcdocumentreader/ReadProgress.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.alvaroq.nfcdocumentreader/ReadProgress> // io.github.alvaroq.nfcdocumentreader/ReadProgress.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.alvaroq.nfcdocumentreader/ReadProgress // io.github.alvaroq.nfcdocumentreader/ReadProgress.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.alvaroq.nfcdocumentreader/ReadProgress> // io.github.alvaroq.nfcdocumentreader/ReadProgress.values|values#static(){}[0]
+}
+
+abstract fun interface io.github.alvaroq.nfcdocumentreader.engine/ListeningHandle { // io.github.alvaroq.nfcdocumentreader.engine/ListeningHandle|null[0]
+    abstract fun close() // io.github.alvaroq.nfcdocumentreader.engine/ListeningHandle.close|close(){}[0]
+}
+
+abstract fun interface io.github.alvaroq.nfcdocumentreader/DiagnosticsSink { // io.github.alvaroq.nfcdocumentreader/DiagnosticsSink|null[0]
+    abstract fun onEvent(io.github.alvaroq.nfcdocumentreader/DiagnosticEvent) // io.github.alvaroq.nfcdocumentreader/DiagnosticsSink.onEvent|onEvent(io.github.alvaroq.nfcdocumentreader.DiagnosticEvent){}[0]
+}
+
+abstract fun interface io.github.alvaroq.nfcdocumentreader/MasterListVerifier { // io.github.alvaroq.nfcdocumentreader/MasterListVerifier|null[0]
+    abstract fun verify(kotlin/ByteArray, kotlin.collections/List<kotlin/ByteArray>, kotlin/Long): kotlin.collections/List<kotlin/ByteArray>? // io.github.alvaroq.nfcdocumentreader/MasterListVerifier.verify|verify(kotlin.ByteArray;kotlin.collections.List<kotlin.ByteArray>;kotlin.Long){}[0]
+}
+
+abstract interface io.github.alvaroq.nfcdocumentreader.engine/ChipTransport { // io.github.alvaroq.nfcdocumentreader.engine/ChipTransport|null[0]
+    abstract val supportsExtendedLength // io.github.alvaroq.nfcdocumentreader.engine/ChipTransport.supportsExtendedLength|{}supportsExtendedLength[0]
+        abstract fun <get-supportsExtendedLength>(): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader.engine/ChipTransport.supportsExtendedLength.<get-supportsExtendedLength>|<get-supportsExtendedLength>(){}[0]
+
+    abstract fun transceive(kotlin/ByteArray): kotlin/ByteArray // io.github.alvaroq.nfcdocumentreader.engine/ChipTransport.transceive|transceive(kotlin.ByteArray){}[0]
+}
+
+abstract interface io.github.alvaroq.nfcdocumentreader.engine/DocumentConnection { // io.github.alvaroq.nfcdocumentreader.engine/DocumentConnection|null[0]
+    abstract val transport // io.github.alvaroq.nfcdocumentreader.engine/DocumentConnection.transport|{}transport[0]
+        abstract fun <get-transport>(): io.github.alvaroq.nfcdocumentreader.engine/ChipTransport // io.github.alvaroq.nfcdocumentreader.engine/DocumentConnection.transport.<get-transport>|<get-transport>(){}[0]
+
+    open fun showProgress(io.github.alvaroq.nfcdocumentreader/ReadProgress) // io.github.alvaroq.nfcdocumentreader.engine/DocumentConnection.showProgress|showProgress(io.github.alvaroq.nfcdocumentreader.ReadProgress){}[0]
+}
+
+abstract interface io.github.alvaroq.nfcdocumentreader.engine/DocumentConnector { // io.github.alvaroq.nfcdocumentreader.engine/DocumentConnector|null[0]
+    abstract fun availability(): io.github.alvaroq.nfcdocumentreader/NfcAvailability // io.github.alvaroq.nfcdocumentreader.engine/DocumentConnector.availability|availability(){}[0]
+    abstract suspend fun connect(io.github.alvaroq.nfcdocumentreader.engine/ConnectRequest, kotlin.coroutines/SuspendFunction1<io.github.alvaroq.nfcdocumentreader.engine/DocumentConnection, io.github.alvaroq.nfcdocumentreader/ReadOutcome>): io.github.alvaroq.nfcdocumentreader/ReadOutcome // io.github.alvaroq.nfcdocumentreader.engine/DocumentConnector.connect|connect(io.github.alvaroq.nfcdocumentreader.engine.ConnectRequest;kotlin.coroutines.SuspendFunction1<io.github.alvaroq.nfcdocumentreader.engine.DocumentConnection,io.github.alvaroq.nfcdocumentreader.ReadOutcome>){}[0]
+    open fun keepListening(): io.github.alvaroq.nfcdocumentreader.engine/ListeningHandle // io.github.alvaroq.nfcdocumentreader.engine/DocumentConnector.keepListening|keepListening(){}[0]
+}
+
+abstract interface io.github.alvaroq.nfcdocumentreader.engine/ReaderEngine { // io.github.alvaroq.nfcdocumentreader.engine/ReaderEngine|null[0]
+    abstract val name // io.github.alvaroq.nfcdocumentreader.engine/ReaderEngine.name|{}name[0]
+        abstract fun <get-name>(): kotlin/String // io.github.alvaroq.nfcdocumentreader.engine/ReaderEngine.name.<get-name>|<get-name>(){}[0]
+
+    abstract suspend fun read(io.github.alvaroq.nfcdocumentreader.engine/EngineRequest): io.github.alvaroq.nfcdocumentreader/ReadOutcome // io.github.alvaroq.nfcdocumentreader.engine/ReaderEngine.read|read(io.github.alvaroq.nfcdocumentreader.engine.EngineRequest){}[0]
+}
+
+final class <#A: kotlin/Any> io.github.alvaroq.nfcdocumentreader.engine/DocumentArrivals { // io.github.alvaroq.nfcdocumentreader.engine/DocumentArrivals|null[0]
+    constructor <init>() // io.github.alvaroq.nfcdocumentreader.engine/DocumentArrivals.<init>|<init>(){}[0]
+
+    final fun clear() // io.github.alvaroq.nfcdocumentreader.engine/DocumentArrivals.clear|clear(){}[0]
+    final fun offer(#A) // io.github.alvaroq.nfcdocumentreader.engine/DocumentArrivals.offer|offer(1:0){}[0]
+    final suspend fun next(kotlin.coroutines/SuspendFunction1<#A, kotlin/Boolean>): #A // io.github.alvaroq.nfcdocumentreader.engine/DocumentArrivals.next|next(kotlin.coroutines.SuspendFunction1<1:0,kotlin.Boolean>){}[0]
+}
+
+final class io.github.alvaroq.nfcdocumentreader.engine/ConnectRequest { // io.github.alvaroq.nfcdocumentreader.engine/ConnectRequest|null[0]
+    constructor <init>(kotlin.time/Duration?, io.github.alvaroq.nfcdocumentreader/SystemPromptMessages) // io.github.alvaroq.nfcdocumentreader.engine/ConnectRequest.<init>|<init>(kotlin.time.Duration?;io.github.alvaroq.nfcdocumentreader.SystemPromptMessages){}[0]
+
+    final val messages // io.github.alvaroq.nfcdocumentreader.engine/ConnectRequest.messages|{}messages[0]
+        final fun <get-messages>(): io.github.alvaroq.nfcdocumentreader/SystemPromptMessages // io.github.alvaroq.nfcdocumentreader.engine/ConnectRequest.messages.<get-messages>|<get-messages>(){}[0]
+    final val timeout // io.github.alvaroq.nfcdocumentreader.engine/ConnectRequest.timeout|{}timeout[0]
+        final fun <get-timeout>(): kotlin.time/Duration? // io.github.alvaroq.nfcdocumentreader.engine/ConnectRequest.timeout.<get-timeout>|<get-timeout>(){}[0]
+}
+
+final class io.github.alvaroq.nfcdocumentreader.engine/ConnectionLostException : kotlin/Exception { // io.github.alvaroq.nfcdocumentreader.engine/ConnectionLostException|null[0]
+    constructor <init>() // io.github.alvaroq.nfcdocumentreader.engine/ConnectionLostException.<init>|<init>(){}[0]
+}
+
+final class io.github.alvaroq.nfcdocumentreader.engine/DocumentNotDetectedException : kotlin/Exception { // io.github.alvaroq.nfcdocumentreader.engine/DocumentNotDetectedException|null[0]
+    constructor <init>() // io.github.alvaroq.nfcdocumentreader.engine/DocumentNotDetectedException.<init>|<init>(){}[0]
+}
+
+final class io.github.alvaroq.nfcdocumentreader.engine/EngineRequest { // io.github.alvaroq.nfcdocumentreader.engine/EngineRequest|null[0]
+    constructor <init>(io.github.alvaroq.nfcdocumentreader.engine/ChipTransport, io.github.alvaroq.nfcdocumentreader/AccessCredential, io.github.alvaroq.nfcdocumentreader/ReadOptions, kotlin/Function1<io.github.alvaroq.nfcdocumentreader/ReadProgress, kotlin/Unit>, kotlin/Function2<io.github.alvaroq.nfcdocumentreader/DiagnosticStep, kotlin/String?, kotlin/Unit>) // io.github.alvaroq.nfcdocumentreader.engine/EngineRequest.<init>|<init>(io.github.alvaroq.nfcdocumentreader.engine.ChipTransport;io.github.alvaroq.nfcdocumentreader.AccessCredential;io.github.alvaroq.nfcdocumentreader.ReadOptions;kotlin.Function1<io.github.alvaroq.nfcdocumentreader.ReadProgress,kotlin.Unit>;kotlin.Function2<io.github.alvaroq.nfcdocumentreader.DiagnosticStep,kotlin.String?,kotlin.Unit>){}[0]
+
+    final val credential // io.github.alvaroq.nfcdocumentreader.engine/EngineRequest.credential|{}credential[0]
+        final fun <get-credential>(): io.github.alvaroq.nfcdocumentreader/AccessCredential // io.github.alvaroq.nfcdocumentreader.engine/EngineRequest.credential.<get-credential>|<get-credential>(){}[0]
+    final val onProgress // io.github.alvaroq.nfcdocumentreader.engine/EngineRequest.onProgress|{}onProgress[0]
+        final fun <get-onProgress>(): kotlin/Function1<io.github.alvaroq.nfcdocumentreader/ReadProgress, kotlin/Unit> // io.github.alvaroq.nfcdocumentreader.engine/EngineRequest.onProgress.<get-onProgress>|<get-onProgress>(){}[0]
+    final val options // io.github.alvaroq.nfcdocumentreader.engine/EngineRequest.options|{}options[0]
+        final fun <get-options>(): io.github.alvaroq.nfcdocumentreader/ReadOptions // io.github.alvaroq.nfcdocumentreader.engine/EngineRequest.options.<get-options>|<get-options>(){}[0]
+    final val trace // io.github.alvaroq.nfcdocumentreader.engine/EngineRequest.trace|{}trace[0]
+        final fun <get-trace>(): kotlin/Function2<io.github.alvaroq.nfcdocumentreader/DiagnosticStep, kotlin/String?, kotlin/Unit> // io.github.alvaroq.nfcdocumentreader.engine/EngineRequest.trace.<get-trace>|<get-trace>(){}[0]
+    final val transport // io.github.alvaroq.nfcdocumentreader.engine/EngineRequest.transport|{}transport[0]
+        final fun <get-transport>(): io.github.alvaroq.nfcdocumentreader.engine/ChipTransport // io.github.alvaroq.nfcdocumentreader.engine/EngineRequest.transport.<get-transport>|<get-transport>(){}[0]
+}
+
+final class io.github.alvaroq.nfcdocumentreader.engine/UserCancelledException : kotlin/Exception { // io.github.alvaroq.nfcdocumentreader.engine/UserCancelledException|null[0]
+    constructor <init>() // io.github.alvaroq.nfcdocumentreader.engine/UserCancelledException.<init>|<init>(){}[0]
+}
+
+final class io.github.alvaroq.nfcdocumentreader.ios/IosDocumentConnector : io.github.alvaroq.nfcdocumentreader.engine/DocumentConnector { // io.github.alvaroq.nfcdocumentreader.ios/IosDocumentConnector|null[0]
+    constructor <init>(io.github.alvaroq.nfcdocumentreader.ios/IosPolling = ...) // io.github.alvaroq.nfcdocumentreader.ios/IosDocumentConnector.<init>|<init>(io.github.alvaroq.nfcdocumentreader.ios.IosPolling){}[0]
+
+    final fun availability(): io.github.alvaroq.nfcdocumentreader/NfcAvailability // io.github.alvaroq.nfcdocumentreader.ios/IosDocumentConnector.availability|availability(){}[0]
+    final suspend fun connect(io.github.alvaroq.nfcdocumentreader.engine/ConnectRequest, kotlin.coroutines/SuspendFunction1<io.github.alvaroq.nfcdocumentreader.engine/DocumentConnection, io.github.alvaroq.nfcdocumentreader/ReadOutcome>): io.github.alvaroq.nfcdocumentreader/ReadOutcome // io.github.alvaroq.nfcdocumentreader.ios/IosDocumentConnector.connect|connect(io.github.alvaroq.nfcdocumentreader.engine.ConnectRequest;kotlin.coroutines.SuspendFunction1<io.github.alvaroq.nfcdocumentreader.engine.DocumentConnection,io.github.alvaroq.nfcdocumentreader.ReadOutcome>){}[0]
+}
+
+final class io.github.alvaroq.nfcdocumentreader.mrz/MrzData { // io.github.alvaroq.nfcdocumentreader.mrz/MrzData|null[0]
+    constructor <init>(io.github.alvaroq.nfcdocumentreader.mrz/MrzFormat, kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/Boolean) // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.<init>|<init>(io.github.alvaroq.nfcdocumentreader.mrz.MrzFormat;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.Boolean){}[0]
+
+    final val checkDigitsValid // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.checkDigitsValid|{}checkDigitsValid[0]
+        final fun <get-checkDigitsValid>(): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.checkDigitsValid.<get-checkDigitsValid>|<get-checkDigitsValid>(){}[0]
+    final val dateOfBirth // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.dateOfBirth|{}dateOfBirth[0]
+        final fun <get-dateOfBirth>(): kotlin/String // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.dateOfBirth.<get-dateOfBirth>|<get-dateOfBirth>(){}[0]
+    final val dateOfExpiry // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.dateOfExpiry|{}dateOfExpiry[0]
+        final fun <get-dateOfExpiry>(): kotlin/String // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.dateOfExpiry.<get-dateOfExpiry>|<get-dateOfExpiry>(){}[0]
+    final val documentCode // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.documentCode|{}documentCode[0]
+        final fun <get-documentCode>(): kotlin/String // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.documentCode.<get-documentCode>|<get-documentCode>(){}[0]
+    final val documentNumber // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.documentNumber|{}documentNumber[0]
+        final fun <get-documentNumber>(): kotlin/String // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.documentNumber.<get-documentNumber>|<get-documentNumber>(){}[0]
+    final val format // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.format|{}format[0]
+        final fun <get-format>(): io.github.alvaroq.nfcdocumentreader.mrz/MrzFormat // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.format.<get-format>|<get-format>(){}[0]
+    final val givenNames // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.givenNames|{}givenNames[0]
+        final fun <get-givenNames>(): kotlin/String // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.givenNames.<get-givenNames>|<get-givenNames>(){}[0]
+    final val issuingState // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.issuingState|{}issuingState[0]
+        final fun <get-issuingState>(): kotlin/String // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.issuingState.<get-issuingState>|<get-issuingState>(){}[0]
+    final val nationality // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.nationality|{}nationality[0]
+        final fun <get-nationality>(): kotlin/String // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.nationality.<get-nationality>|<get-nationality>(){}[0]
+    final val optionalData // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.optionalData|{}optionalData[0]
+        final fun <get-optionalData>(): kotlin/String // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.optionalData.<get-optionalData>|<get-optionalData>(){}[0]
+    final val sex // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.sex|{}sex[0]
+        final fun <get-sex>(): kotlin/String // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.sex.<get-sex>|<get-sex>(){}[0]
+    final val surname // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.surname|{}surname[0]
+        final fun <get-surname>(): kotlin/String // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.surname.<get-surname>|<get-surname>(){}[0]
+
+    final fun accessKey(): io.github.alvaroq.nfcdocumentreader/AccessCredential.MrzKey? // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.accessKey|accessKey(){}[0]
+    final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader.mrz/MrzData.toString|toString(){}[0]
+}
+
+final class io.github.alvaroq.nfcdocumentreader.mrz/MrzScanConfirmation { // io.github.alvaroq.nfcdocumentreader.mrz/MrzScanConfirmation|null[0]
+    constructor <init>() // io.github.alvaroq.nfcdocumentreader.mrz/MrzScanConfirmation.<init>|<init>(){}[0]
+
+    final fun offer(kotlin/String): io.github.alvaroq.nfcdocumentreader/AccessCredential.MrzKey? // io.github.alvaroq.nfcdocumentreader.mrz/MrzScanConfirmation.offer|offer(kotlin.String){}[0]
+}
+
+final class io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy { // io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy|null[0]
+    final val acceptDocumentsWithoutChipAuthentication // io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy.acceptDocumentsWithoutChipAuthentication|{}acceptDocumentsWithoutChipAuthentication[0]
+        final fun <get-acceptDocumentsWithoutChipAuthentication>(): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy.acceptDocumentsWithoutChipAuthentication.<get-acceptDocumentsWithoutChipAuthentication>|<get-acceptDocumentsWithoutChipAuthentication>(){}[0]
+
+    final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy.toString|toString(){}[0]
+
+    final class Builder { // io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy.Builder|null[0]
+        constructor <init>() // io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy.Builder.<init>|<init>(){}[0]
+
+        final var acceptDocumentsWithoutChipAuthentication // io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy.Builder.acceptDocumentsWithoutChipAuthentication|{}acceptDocumentsWithoutChipAuthentication[0]
+            final fun <get-acceptDocumentsWithoutChipAuthentication>(): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy.Builder.acceptDocumentsWithoutChipAuthentication.<get-acceptDocumentsWithoutChipAuthentication>|<get-acceptDocumentsWithoutChipAuthentication>(){}[0]
+            final fun <set-acceptDocumentsWithoutChipAuthentication>(kotlin/Boolean) // io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy.Builder.acceptDocumentsWithoutChipAuthentication.<set-acceptDocumentsWithoutChipAuthentication>|<set-acceptDocumentsWithoutChipAuthentication>(kotlin.Boolean){}[0]
+
+        final fun build(): io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy // io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy.Builder.build|build(){}[0]
+    }
+
+    final object Companion { // io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy.Companion|null[0]
+        final val Strict // io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy.Companion.Strict|{}Strict[0]
+            final fun <get-Strict>(): io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy // io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy.Companion.Strict.<get-Strict>|<get-Strict>(){}[0]
+    }
+}
+
+final class io.github.alvaroq.nfcdocumentreader/CheckResult { // io.github.alvaroq.nfcdocumentreader/CheckResult|null[0]
+    constructor <init>(io.github.alvaroq.nfcdocumentreader/CheckStatus, io.github.alvaroq.nfcdocumentreader/CheckReason = ...) // io.github.alvaroq.nfcdocumentreader/CheckResult.<init>|<init>(io.github.alvaroq.nfcdocumentreader.CheckStatus;io.github.alvaroq.nfcdocumentreader.CheckReason){}[0]
+
+    final val reason // io.github.alvaroq.nfcdocumentreader/CheckResult.reason|{}reason[0]
+        final fun <get-reason>(): io.github.alvaroq.nfcdocumentreader/CheckReason // io.github.alvaroq.nfcdocumentreader/CheckResult.reason.<get-reason>|<get-reason>(){}[0]
+    final val status // io.github.alvaroq.nfcdocumentreader/CheckResult.status|{}status[0]
+        final fun <get-status>(): io.github.alvaroq.nfcdocumentreader/CheckStatus // io.github.alvaroq.nfcdocumentreader/CheckResult.status.<get-status>|<get-status>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/CheckResult.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/CheckResult.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/CheckResult.toString|toString(){}[0]
+
+    final object Companion { // io.github.alvaroq.nfcdocumentreader/CheckResult.Companion|null[0]
+        final val Passed // io.github.alvaroq.nfcdocumentreader/CheckResult.Companion.Passed|{}Passed[0]
+            final fun <get-Passed>(): io.github.alvaroq.nfcdocumentreader/CheckResult // io.github.alvaroq.nfcdocumentreader/CheckResult.Companion.Passed.<get-Passed>|<get-Passed>(){}[0]
+
+        final fun failed(io.github.alvaroq.nfcdocumentreader/CheckReason = ...): io.github.alvaroq.nfcdocumentreader/CheckResult // io.github.alvaroq.nfcdocumentreader/CheckResult.Companion.failed|failed(io.github.alvaroq.nfcdocumentreader.CheckReason){}[0]
+        final fun notAvailable(io.github.alvaroq.nfcdocumentreader/CheckReason): io.github.alvaroq.nfcdocumentreader/CheckResult // io.github.alvaroq.nfcdocumentreader/CheckResult.Companion.notAvailable|notAvailable(io.github.alvaroq.nfcdocumentreader.CheckReason){}[0]
+    }
+}
+
+final class io.github.alvaroq.nfcdocumentreader/DocumentReadResult { // io.github.alvaroq.nfcdocumentreader/DocumentReadResult|null[0]
+    constructor <init>(io.github.alvaroq.nfcdocumentreader.mrz/MrzData?, io.github.alvaroq.nfcdocumentreader/FaceImage?, io.github.alvaroq.nfcdocumentreader/VerificationReport, kotlin.collections/Map<io.github.alvaroq.nfcdocumentreader/DocumentFile, kotlin/ByteArray>, io.github.alvaroq.nfcdocumentreader/AccessProtocol, kotlin/ByteArray? = ...) // io.github.alvaroq.nfcdocumentreader/DocumentReadResult.<init>|<init>(io.github.alvaroq.nfcdocumentreader.mrz.MrzData?;io.github.alvaroq.nfcdocumentreader.FaceImage?;io.github.alvaroq.nfcdocumentreader.VerificationReport;kotlin.collections.Map<io.github.alvaroq.nfcdocumentreader.DocumentFile,kotlin.ByteArray>;io.github.alvaroq.nfcdocumentreader.AccessProtocol;kotlin.ByteArray?){}[0]
+
+    final val accessProtocol // io.github.alvaroq.nfcdocumentreader/DocumentReadResult.accessProtocol|{}accessProtocol[0]
+        final fun <get-accessProtocol>(): io.github.alvaroq.nfcdocumentreader/AccessProtocol // io.github.alvaroq.nfcdocumentreader/DocumentReadResult.accessProtocol.<get-accessProtocol>|<get-accessProtocol>(){}[0]
+    final val activeAuthenticationSignature // io.github.alvaroq.nfcdocumentreader/DocumentReadResult.activeAuthenticationSignature|{}activeAuthenticationSignature[0]
+        final fun <get-activeAuthenticationSignature>(): kotlin/ByteArray? // io.github.alvaroq.nfcdocumentreader/DocumentReadResult.activeAuthenticationSignature.<get-activeAuthenticationSignature>|<get-activeAuthenticationSignature>(){}[0]
+    final val faceImage // io.github.alvaroq.nfcdocumentreader/DocumentReadResult.faceImage|{}faceImage[0]
+        final fun <get-faceImage>(): io.github.alvaroq.nfcdocumentreader/FaceImage? // io.github.alvaroq.nfcdocumentreader/DocumentReadResult.faceImage.<get-faceImage>|<get-faceImage>(){}[0]
+    final val mrz // io.github.alvaroq.nfcdocumentreader/DocumentReadResult.mrz|{}mrz[0]
+        final fun <get-mrz>(): io.github.alvaroq.nfcdocumentreader.mrz/MrzData? // io.github.alvaroq.nfcdocumentreader/DocumentReadResult.mrz.<get-mrz>|<get-mrz>(){}[0]
+    final val rawFiles // io.github.alvaroq.nfcdocumentreader/DocumentReadResult.rawFiles|{}rawFiles[0]
+        final fun <get-rawFiles>(): kotlin.collections/Map<io.github.alvaroq.nfcdocumentreader/DocumentFile, kotlin/ByteArray> // io.github.alvaroq.nfcdocumentreader/DocumentReadResult.rawFiles.<get-rawFiles>|<get-rawFiles>(){}[0]
+    final val verification // io.github.alvaroq.nfcdocumentreader/DocumentReadResult.verification|{}verification[0]
+        final fun <get-verification>(): io.github.alvaroq.nfcdocumentreader/VerificationReport // io.github.alvaroq.nfcdocumentreader/DocumentReadResult.verification.<get-verification>|<get-verification>(){}[0]
+
+    final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/DocumentReadResult.toString|toString(){}[0]
+}
+
+final class io.github.alvaroq.nfcdocumentreader/DocumentReader { // io.github.alvaroq.nfcdocumentreader/DocumentReader|null[0]
+    constructor <init>(io.github.alvaroq.nfcdocumentreader.engine/DocumentConnector, io.github.alvaroq.nfcdocumentreader.engine/ReaderEngine) // io.github.alvaroq.nfcdocumentreader/DocumentReader.<init>|<init>(io.github.alvaroq.nfcdocumentreader.engine.DocumentConnector;io.github.alvaroq.nfcdocumentreader.engine.ReaderEngine){}[0]
+
+    final val availability // io.github.alvaroq.nfcdocumentreader/DocumentReader.availability|{}availability[0]
+        final fun <get-availability>(): io.github.alvaroq.nfcdocumentreader/NfcAvailability // io.github.alvaroq.nfcdocumentreader/DocumentReader.availability.<get-availability>|<get-availability>(){}[0]
+    final val engineName // io.github.alvaroq.nfcdocumentreader/DocumentReader.engineName|{}engineName[0]
+        final fun <get-engineName>(): kotlin/String // io.github.alvaroq.nfcdocumentreader/DocumentReader.engineName.<get-engineName>|<get-engineName>(){}[0]
+
+    final fun keepListening(): io.github.alvaroq.nfcdocumentreader.engine/ListeningHandle // io.github.alvaroq.nfcdocumentreader/DocumentReader.keepListening|keepListening(){}[0]
+    final fun newAttempt(io.github.alvaroq.nfcdocumentreader/AccessCredential, io.github.alvaroq.nfcdocumentreader/ReadOptions = ...): io.github.alvaroq.nfcdocumentreader/ReadAttempt // io.github.alvaroq.nfcdocumentreader/DocumentReader.newAttempt|newAttempt(io.github.alvaroq.nfcdocumentreader.AccessCredential;io.github.alvaroq.nfcdocumentreader.ReadOptions){}[0]
+}
+
+final class io.github.alvaroq.nfcdocumentreader/FaceImage { // io.github.alvaroq.nfcdocumentreader/FaceImage|null[0]
+    constructor <init>(kotlin/ByteArray, io.github.alvaroq.nfcdocumentreader/FaceImageFormat, io.github.alvaroq.nfcdocumentreader/BiometricEncoding) // io.github.alvaroq.nfcdocumentreader/FaceImage.<init>|<init>(kotlin.ByteArray;io.github.alvaroq.nfcdocumentreader.FaceImageFormat;io.github.alvaroq.nfcdocumentreader.BiometricEncoding){}[0]
+
+    final val bytes // io.github.alvaroq.nfcdocumentreader/FaceImage.bytes|{}bytes[0]
+        final fun <get-bytes>(): kotlin/ByteArray // io.github.alvaroq.nfcdocumentreader/FaceImage.bytes.<get-bytes>|<get-bytes>(){}[0]
+    final val encoding // io.github.alvaroq.nfcdocumentreader/FaceImage.encoding|{}encoding[0]
+        final fun <get-encoding>(): io.github.alvaroq.nfcdocumentreader/BiometricEncoding // io.github.alvaroq.nfcdocumentreader/FaceImage.encoding.<get-encoding>|<get-encoding>(){}[0]
+    final val format // io.github.alvaroq.nfcdocumentreader/FaceImage.format|{}format[0]
+        final fun <get-format>(): io.github.alvaroq.nfcdocumentreader/FaceImageFormat // io.github.alvaroq.nfcdocumentreader/FaceImage.format.<get-format>|<get-format>(){}[0]
+
+    final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/FaceImage.toString|toString(){}[0]
+}
+
+final class io.github.alvaroq.nfcdocumentreader/ReadAttempt { // io.github.alvaroq.nfcdocumentreader/ReadAttempt|null[0]
+    final fun cancel() // io.github.alvaroq.nfcdocumentreader/ReadAttempt.cancel|cancel(){}[0]
+    final suspend fun run(kotlin/Function1<io.github.alvaroq.nfcdocumentreader/ReadProgress, kotlin/Unit> = ...): io.github.alvaroq.nfcdocumentreader/ReadOutcome // io.github.alvaroq.nfcdocumentreader/ReadAttempt.run|run(kotlin.Function1<io.github.alvaroq.nfcdocumentreader.ReadProgress,kotlin.Unit>){}[0]
+}
+
+final class io.github.alvaroq.nfcdocumentreader/ReadOptions { // io.github.alvaroq.nfcdocumentreader/ReadOptions|null[0]
+    final val activeAuthenticationChallenge // io.github.alvaroq.nfcdocumentreader/ReadOptions.activeAuthenticationChallenge|{}activeAuthenticationChallenge[0]
+        final fun <get-activeAuthenticationChallenge>(): kotlin/ByteArray? // io.github.alvaroq.nfcdocumentreader/ReadOptions.activeAuthenticationChallenge.<get-activeAuthenticationChallenge>|<get-activeAuthenticationChallenge>(){}[0]
+    final val bacFallback // io.github.alvaroq.nfcdocumentreader/ReadOptions.bacFallback|{}bacFallback[0]
+        final fun <get-bacFallback>(): io.github.alvaroq.nfcdocumentreader/BacFallback // io.github.alvaroq.nfcdocumentreader/ReadOptions.bacFallback.<get-bacFallback>|<get-bacFallback>(){}[0]
+    final val dataGroups // io.github.alvaroq.nfcdocumentreader/ReadOptions.dataGroups|{}dataGroups[0]
+        final fun <get-dataGroups>(): kotlin.collections/Set<io.github.alvaroq.nfcdocumentreader/DataGroup> // io.github.alvaroq.nfcdocumentreader/ReadOptions.dataGroups.<get-dataGroups>|<get-dataGroups>(){}[0]
+    final val diagnostics // io.github.alvaroq.nfcdocumentreader/ReadOptions.diagnostics|{}diagnostics[0]
+        final fun <get-diagnostics>(): io.github.alvaroq.nfcdocumentreader/DiagnosticsSink? // io.github.alvaroq.nfcdocumentreader/ReadOptions.diagnostics.<get-diagnostics>|<get-diagnostics>(){}[0]
+    final val documentTimeout // io.github.alvaroq.nfcdocumentreader/ReadOptions.documentTimeout|{}documentTimeout[0]
+        final fun <get-documentTimeout>(): kotlin.time/Duration? // io.github.alvaroq.nfcdocumentreader/ReadOptions.documentTimeout.<get-documentTimeout>|<get-documentTimeout>(){}[0]
+    final val extendedLengthApdus // io.github.alvaroq.nfcdocumentreader/ReadOptions.extendedLengthApdus|{}extendedLengthApdus[0]
+        final fun <get-extendedLengthApdus>(): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/ReadOptions.extendedLengthApdus.<get-extendedLengthApdus>|<get-extendedLengthApdus>(){}[0]
+    final val promptMessages // io.github.alvaroq.nfcdocumentreader/ReadOptions.promptMessages|{}promptMessages[0]
+        final fun <get-promptMessages>(): io.github.alvaroq.nfcdocumentreader/SystemPromptMessages // io.github.alvaroq.nfcdocumentreader/ReadOptions.promptMessages.<get-promptMessages>|<get-promptMessages>(){}[0]
+    final val retriesAfterConnectionLoss // io.github.alvaroq.nfcdocumentreader/ReadOptions.retriesAfterConnectionLoss|{}retriesAfterConnectionLoss[0]
+        final fun <get-retriesAfterConnectionLoss>(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/ReadOptions.retriesAfterConnectionLoss.<get-retriesAfterConnectionLoss>|<get-retriesAfterConnectionLoss>(){}[0]
+    final val retriesAfterRejectedCredential // io.github.alvaroq.nfcdocumentreader/ReadOptions.retriesAfterRejectedCredential|{}retriesAfterRejectedCredential[0]
+        final fun <get-retriesAfterRejectedCredential>(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/ReadOptions.retriesAfterRejectedCredential.<get-retriesAfterRejectedCredential>|<get-retriesAfterRejectedCredential>(){}[0]
+    final val traceApdus // io.github.alvaroq.nfcdocumentreader/ReadOptions.traceApdus|{}traceApdus[0]
+        final fun <get-traceApdus>(): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/ReadOptions.traceApdus.<get-traceApdus>|<get-traceApdus>(){}[0]
+    final val trustAnchors // io.github.alvaroq.nfcdocumentreader/ReadOptions.trustAnchors|{}trustAnchors[0]
+        final fun <get-trustAnchors>(): io.github.alvaroq.nfcdocumentreader/TrustAnchors // io.github.alvaroq.nfcdocumentreader/ReadOptions.trustAnchors.<get-trustAnchors>|<get-trustAnchors>(){}[0]
+
+    final class Builder { // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder|null[0]
+        constructor <init>() // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.<init>|<init>(){}[0]
+
+        final var activeAuthenticationChallenge // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.activeAuthenticationChallenge|{}activeAuthenticationChallenge[0]
+            final fun <get-activeAuthenticationChallenge>(): kotlin/ByteArray? // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.activeAuthenticationChallenge.<get-activeAuthenticationChallenge>|<get-activeAuthenticationChallenge>(){}[0]
+            final fun <set-activeAuthenticationChallenge>(kotlin/ByteArray?) // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.activeAuthenticationChallenge.<set-activeAuthenticationChallenge>|<set-activeAuthenticationChallenge>(kotlin.ByteArray?){}[0]
+        final var bacFallback // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.bacFallback|{}bacFallback[0]
+            final fun <get-bacFallback>(): io.github.alvaroq.nfcdocumentreader/BacFallback // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.bacFallback.<get-bacFallback>|<get-bacFallback>(){}[0]
+            final fun <set-bacFallback>(io.github.alvaroq.nfcdocumentreader/BacFallback) // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.bacFallback.<set-bacFallback>|<set-bacFallback>(io.github.alvaroq.nfcdocumentreader.BacFallback){}[0]
+        final var dataGroups // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.dataGroups|{}dataGroups[0]
+            final fun <get-dataGroups>(): kotlin.collections/Set<io.github.alvaroq.nfcdocumentreader/DataGroup> // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.dataGroups.<get-dataGroups>|<get-dataGroups>(){}[0]
+            final fun <set-dataGroups>(kotlin.collections/Set<io.github.alvaroq.nfcdocumentreader/DataGroup>) // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.dataGroups.<set-dataGroups>|<set-dataGroups>(kotlin.collections.Set<io.github.alvaroq.nfcdocumentreader.DataGroup>){}[0]
+        final var diagnostics // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.diagnostics|{}diagnostics[0]
+            final fun <get-diagnostics>(): io.github.alvaroq.nfcdocumentreader/DiagnosticsSink? // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.diagnostics.<get-diagnostics>|<get-diagnostics>(){}[0]
+            final fun <set-diagnostics>(io.github.alvaroq.nfcdocumentreader/DiagnosticsSink?) // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.diagnostics.<set-diagnostics>|<set-diagnostics>(io.github.alvaroq.nfcdocumentreader.DiagnosticsSink?){}[0]
+        final var documentTimeout // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.documentTimeout|{}documentTimeout[0]
+            final fun <get-documentTimeout>(): kotlin.time/Duration? // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.documentTimeout.<get-documentTimeout>|<get-documentTimeout>(){}[0]
+            final fun <set-documentTimeout>(kotlin.time/Duration?) // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.documentTimeout.<set-documentTimeout>|<set-documentTimeout>(kotlin.time.Duration?){}[0]
+        final var extendedLengthApdus // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.extendedLengthApdus|{}extendedLengthApdus[0]
+            final fun <get-extendedLengthApdus>(): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.extendedLengthApdus.<get-extendedLengthApdus>|<get-extendedLengthApdus>(){}[0]
+            final fun <set-extendedLengthApdus>(kotlin/Boolean) // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.extendedLengthApdus.<set-extendedLengthApdus>|<set-extendedLengthApdus>(kotlin.Boolean){}[0]
+        final var promptMessages // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.promptMessages|{}promptMessages[0]
+            final fun <get-promptMessages>(): io.github.alvaroq.nfcdocumentreader/SystemPromptMessages // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.promptMessages.<get-promptMessages>|<get-promptMessages>(){}[0]
+            final fun <set-promptMessages>(io.github.alvaroq.nfcdocumentreader/SystemPromptMessages) // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.promptMessages.<set-promptMessages>|<set-promptMessages>(io.github.alvaroq.nfcdocumentreader.SystemPromptMessages){}[0]
+        final var retriesAfterConnectionLoss // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.retriesAfterConnectionLoss|{}retriesAfterConnectionLoss[0]
+            final fun <get-retriesAfterConnectionLoss>(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.retriesAfterConnectionLoss.<get-retriesAfterConnectionLoss>|<get-retriesAfterConnectionLoss>(){}[0]
+            final fun <set-retriesAfterConnectionLoss>(kotlin/Int) // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.retriesAfterConnectionLoss.<set-retriesAfterConnectionLoss>|<set-retriesAfterConnectionLoss>(kotlin.Int){}[0]
+        final var retriesAfterRejectedCredential // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.retriesAfterRejectedCredential|{}retriesAfterRejectedCredential[0]
+            final fun <get-retriesAfterRejectedCredential>(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.retriesAfterRejectedCredential.<get-retriesAfterRejectedCredential>|<get-retriesAfterRejectedCredential>(){}[0]
+            final fun <set-retriesAfterRejectedCredential>(kotlin/Int) // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.retriesAfterRejectedCredential.<set-retriesAfterRejectedCredential>|<set-retriesAfterRejectedCredential>(kotlin.Int){}[0]
+        final var traceApdus // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.traceApdus|{}traceApdus[0]
+            final fun <get-traceApdus>(): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.traceApdus.<get-traceApdus>|<get-traceApdus>(){}[0]
+            final fun <set-traceApdus>(kotlin/Boolean) // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.traceApdus.<set-traceApdus>|<set-traceApdus>(kotlin.Boolean){}[0]
+        final var trustAnchors // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.trustAnchors|{}trustAnchors[0]
+            final fun <get-trustAnchors>(): io.github.alvaroq.nfcdocumentreader/TrustAnchors // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.trustAnchors.<get-trustAnchors>|<get-trustAnchors>(){}[0]
+            final fun <set-trustAnchors>(io.github.alvaroq.nfcdocumentreader/TrustAnchors) // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.trustAnchors.<set-trustAnchors>|<set-trustAnchors>(io.github.alvaroq.nfcdocumentreader.TrustAnchors){}[0]
+
+        final fun build(): io.github.alvaroq.nfcdocumentreader/ReadOptions // io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder.build|build(){}[0]
+    }
+
+    final object Companion { // io.github.alvaroq.nfcdocumentreader/ReadOptions.Companion|null[0]
+        final val Default // io.github.alvaroq.nfcdocumentreader/ReadOptions.Companion.Default|{}Default[0]
+            final fun <get-Default>(): io.github.alvaroq.nfcdocumentreader/ReadOptions // io.github.alvaroq.nfcdocumentreader/ReadOptions.Companion.Default.<get-Default>|<get-Default>(){}[0]
+    }
+}
+
+final class io.github.alvaroq.nfcdocumentreader/SystemPromptMessages { // io.github.alvaroq.nfcdocumentreader/SystemPromptMessages|null[0]
+    constructor <init>(kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ...) // io.github.alvaroq.nfcdocumentreader/SystemPromptMessages.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
+
+    final val failure // io.github.alvaroq.nfcdocumentreader/SystemPromptMessages.failure|{}failure[0]
+        final fun <get-failure>(): kotlin/String // io.github.alvaroq.nfcdocumentreader/SystemPromptMessages.failure.<get-failure>|<get-failure>(){}[0]
+    final val reading // io.github.alvaroq.nfcdocumentreader/SystemPromptMessages.reading|{}reading[0]
+        final fun <get-reading>(): kotlin/String // io.github.alvaroq.nfcdocumentreader/SystemPromptMessages.reading.<get-reading>|<get-reading>(){}[0]
+    final val success // io.github.alvaroq.nfcdocumentreader/SystemPromptMessages.success|{}success[0]
+        final fun <get-success>(): kotlin/String // io.github.alvaroq.nfcdocumentreader/SystemPromptMessages.success.<get-success>|<get-success>(){}[0]
+    final val waitingForDocument // io.github.alvaroq.nfcdocumentreader/SystemPromptMessages.waitingForDocument|{}waitingForDocument[0]
+        final fun <get-waitingForDocument>(): kotlin/String // io.github.alvaroq.nfcdocumentreader/SystemPromptMessages.waitingForDocument.<get-waitingForDocument>|<get-waitingForDocument>(){}[0]
+}
+
+final class io.github.alvaroq.nfcdocumentreader/VerificationReport { // io.github.alvaroq.nfcdocumentreader/VerificationReport|null[0]
+    constructor <init>(io.github.alvaroq.nfcdocumentreader/CheckResult, io.github.alvaroq.nfcdocumentreader/CheckResult, io.github.alvaroq.nfcdocumentreader/CheckResult, io.github.alvaroq.nfcdocumentreader/CheckResult, io.github.alvaroq.nfcdocumentreader/ChipAuthenticationMethod = ...) // io.github.alvaroq.nfcdocumentreader/VerificationReport.<init>|<init>(io.github.alvaroq.nfcdocumentreader.CheckResult;io.github.alvaroq.nfcdocumentreader.CheckResult;io.github.alvaroq.nfcdocumentreader.CheckResult;io.github.alvaroq.nfcdocumentreader.CheckResult;io.github.alvaroq.nfcdocumentreader.ChipAuthenticationMethod){}[0]
+
+    final val chipAuthenticationMethod // io.github.alvaroq.nfcdocumentreader/VerificationReport.chipAuthenticationMethod|{}chipAuthenticationMethod[0]
+        final fun <get-chipAuthenticationMethod>(): io.github.alvaroq.nfcdocumentreader/ChipAuthenticationMethod // io.github.alvaroq.nfcdocumentreader/VerificationReport.chipAuthenticationMethod.<get-chipAuthenticationMethod>|<get-chipAuthenticationMethod>(){}[0]
+    final val chipAuthenticity // io.github.alvaroq.nfcdocumentreader/VerificationReport.chipAuthenticity|{}chipAuthenticity[0]
+        final fun <get-chipAuthenticity>(): io.github.alvaroq.nfcdocumentreader/CheckResult // io.github.alvaroq.nfcdocumentreader/VerificationReport.chipAuthenticity.<get-chipAuthenticity>|<get-chipAuthenticity>(){}[0]
+    final val dataGroupHashes // io.github.alvaroq.nfcdocumentreader/VerificationReport.dataGroupHashes|{}dataGroupHashes[0]
+        final fun <get-dataGroupHashes>(): io.github.alvaroq.nfcdocumentreader/CheckResult // io.github.alvaroq.nfcdocumentreader/VerificationReport.dataGroupHashes.<get-dataGroupHashes>|<get-dataGroupHashes>(){}[0]
+    final val sodSignature // io.github.alvaroq.nfcdocumentreader/VerificationReport.sodSignature|{}sodSignature[0]
+        final fun <get-sodSignature>(): io.github.alvaroq.nfcdocumentreader/CheckResult // io.github.alvaroq.nfcdocumentreader/VerificationReport.sodSignature.<get-sodSignature>|<get-sodSignature>(){}[0]
+    final val trustChain // io.github.alvaroq.nfcdocumentreader/VerificationReport.trustChain|{}trustChain[0]
+        final fun <get-trustChain>(): io.github.alvaroq.nfcdocumentreader/CheckResult // io.github.alvaroq.nfcdocumentreader/VerificationReport.trustChain.<get-trustChain>|<get-trustChain>(){}[0]
+
+    final fun isAuthentic(): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/VerificationReport.isAuthentic|isAuthentic(){}[0]
+    final fun isAuthentic(io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/VerificationReport.isAuthentic|isAuthentic(io.github.alvaroq.nfcdocumentreader.AuthenticityPolicy){}[0]
+    final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/VerificationReport.toString|toString(){}[0]
+}
+
+sealed class io.github.alvaroq.nfcdocumentreader/AccessCredential { // io.github.alvaroq.nfcdocumentreader/AccessCredential|null[0]
+    final class Can : io.github.alvaroq.nfcdocumentreader/AccessCredential { // io.github.alvaroq.nfcdocumentreader/AccessCredential.Can|null[0]
+        constructor <init>(kotlin/String) // io.github.alvaroq.nfcdocumentreader/AccessCredential.Can.<init>|<init>(kotlin.String){}[0]
+
+        final val number // io.github.alvaroq.nfcdocumentreader/AccessCredential.Can.number|{}number[0]
+            final fun <get-number>(): kotlin/String // io.github.alvaroq.nfcdocumentreader/AccessCredential.Can.number.<get-number>|<get-number>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/AccessCredential.Can.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/AccessCredential.Can.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/AccessCredential.Can.toString|toString(){}[0]
+    }
+
+    final class MrzKey : io.github.alvaroq.nfcdocumentreader/AccessCredential { // io.github.alvaroq.nfcdocumentreader/AccessCredential.MrzKey|null[0]
+        constructor <init>(kotlin/String, kotlin/String, kotlin/String) // io.github.alvaroq.nfcdocumentreader/AccessCredential.MrzKey.<init>|<init>(kotlin.String;kotlin.String;kotlin.String){}[0]
+
+        final val dateOfBirth // io.github.alvaroq.nfcdocumentreader/AccessCredential.MrzKey.dateOfBirth|{}dateOfBirth[0]
+            final fun <get-dateOfBirth>(): kotlin/String // io.github.alvaroq.nfcdocumentreader/AccessCredential.MrzKey.dateOfBirth.<get-dateOfBirth>|<get-dateOfBirth>(){}[0]
+        final val dateOfExpiry // io.github.alvaroq.nfcdocumentreader/AccessCredential.MrzKey.dateOfExpiry|{}dateOfExpiry[0]
+            final fun <get-dateOfExpiry>(): kotlin/String // io.github.alvaroq.nfcdocumentreader/AccessCredential.MrzKey.dateOfExpiry.<get-dateOfExpiry>|<get-dateOfExpiry>(){}[0]
+        final val documentNumber // io.github.alvaroq.nfcdocumentreader/AccessCredential.MrzKey.documentNumber|{}documentNumber[0]
+            final fun <get-documentNumber>(): kotlin/String // io.github.alvaroq.nfcdocumentreader/AccessCredential.MrzKey.documentNumber.<get-documentNumber>|<get-documentNumber>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/AccessCredential.MrzKey.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/AccessCredential.MrzKey.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/AccessCredential.MrzKey.toString|toString(){}[0]
+    }
+}
+
+sealed class io.github.alvaroq.nfcdocumentreader/DiagnosticEvent { // io.github.alvaroq.nfcdocumentreader/DiagnosticEvent|null[0]
+    final class Apdu : io.github.alvaroq.nfcdocumentreader/DiagnosticEvent { // io.github.alvaroq.nfcdocumentreader/DiagnosticEvent.Apdu|null[0]
+        constructor <init>(kotlin/ByteArray, kotlin/ByteArray) // io.github.alvaroq.nfcdocumentreader/DiagnosticEvent.Apdu.<init>|<init>(kotlin.ByteArray;kotlin.ByteArray){}[0]
+
+        final val command // io.github.alvaroq.nfcdocumentreader/DiagnosticEvent.Apdu.command|{}command[0]
+            final fun <get-command>(): kotlin/ByteArray // io.github.alvaroq.nfcdocumentreader/DiagnosticEvent.Apdu.command.<get-command>|<get-command>(){}[0]
+        final val response // io.github.alvaroq.nfcdocumentreader/DiagnosticEvent.Apdu.response|{}response[0]
+            final fun <get-response>(): kotlin/ByteArray // io.github.alvaroq.nfcdocumentreader/DiagnosticEvent.Apdu.response.<get-response>|<get-response>(){}[0]
+
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/DiagnosticEvent.Apdu.toString|toString(){}[0]
+    }
+
+    final class Step : io.github.alvaroq.nfcdocumentreader/DiagnosticEvent { // io.github.alvaroq.nfcdocumentreader/DiagnosticEvent.Step|null[0]
+        constructor <init>(io.github.alvaroq.nfcdocumentreader/DiagnosticStep, kotlin/String? = ...) // io.github.alvaroq.nfcdocumentreader/DiagnosticEvent.Step.<init>|<init>(io.github.alvaroq.nfcdocumentreader.DiagnosticStep;kotlin.String?){}[0]
+
+        final val detail // io.github.alvaroq.nfcdocumentreader/DiagnosticEvent.Step.detail|{}detail[0]
+            final fun <get-detail>(): kotlin/String? // io.github.alvaroq.nfcdocumentreader/DiagnosticEvent.Step.detail.<get-detail>|<get-detail>(){}[0]
+        final val step // io.github.alvaroq.nfcdocumentreader/DiagnosticEvent.Step.step|{}step[0]
+            final fun <get-step>(): io.github.alvaroq.nfcdocumentreader/DiagnosticStep // io.github.alvaroq.nfcdocumentreader/DiagnosticEvent.Step.step.<get-step>|<get-step>(){}[0]
+
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/DiagnosticEvent.Step.toString|toString(){}[0]
+    }
+}
+
+sealed class io.github.alvaroq.nfcdocumentreader/ReadError { // io.github.alvaroq.nfcdocumentreader/ReadError|null[0]
+    final class Unexpected : io.github.alvaroq.nfcdocumentreader/ReadError { // io.github.alvaroq.nfcdocumentreader/ReadError.Unexpected|null[0]
+        constructor <init>(kotlin/String) // io.github.alvaroq.nfcdocumentreader/ReadError.Unexpected.<init>|<init>(kotlin.String){}[0]
+
+        final val kind // io.github.alvaroq.nfcdocumentreader/ReadError.Unexpected.kind|{}kind[0]
+            final fun <get-kind>(): kotlin/String // io.github.alvaroq.nfcdocumentreader/ReadError.Unexpected.kind.<get-kind>|<get-kind>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/ReadError.Unexpected.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/ReadError.Unexpected.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/ReadError.Unexpected.toString|toString(){}[0]
+    }
+
+    final object Cancelled : io.github.alvaroq.nfcdocumentreader/ReadError { // io.github.alvaroq.nfcdocumentreader/ReadError.Cancelled|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/ReadError.Cancelled.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/ReadError.Cancelled.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/ReadError.Cancelled.toString|toString(){}[0]
+    }
+
+    final object ConnectionLost : io.github.alvaroq.nfcdocumentreader/ReadError { // io.github.alvaroq.nfcdocumentreader/ReadError.ConnectionLost|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/ReadError.ConnectionLost.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/ReadError.ConnectionLost.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/ReadError.ConnectionLost.toString|toString(){}[0]
+    }
+
+    final object CredentialNotUsable : io.github.alvaroq.nfcdocumentreader/ReadError { // io.github.alvaroq.nfcdocumentreader/ReadError.CredentialNotUsable|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/ReadError.CredentialNotUsable.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/ReadError.CredentialNotUsable.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/ReadError.CredentialNotUsable.toString|toString(){}[0]
+    }
+
+    final object CredentialRejected : io.github.alvaroq.nfcdocumentreader/ReadError { // io.github.alvaroq.nfcdocumentreader/ReadError.CredentialRejected|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/ReadError.CredentialRejected.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/ReadError.CredentialRejected.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/ReadError.CredentialRejected.toString|toString(){}[0]
+    }
+
+    final object DocumentNotDetected : io.github.alvaroq.nfcdocumentreader/ReadError { // io.github.alvaroq.nfcdocumentreader/ReadError.DocumentNotDetected|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/ReadError.DocumentNotDetected.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/ReadError.DocumentNotDetected.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/ReadError.DocumentNotDetected.toString|toString(){}[0]
+    }
+
+    final object DocumentUnsupported : io.github.alvaroq.nfcdocumentreader/ReadError { // io.github.alvaroq.nfcdocumentreader/ReadError.DocumentUnsupported|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/ReadError.DocumentUnsupported.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/ReadError.DocumentUnsupported.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/ReadError.DocumentUnsupported.toString|toString(){}[0]
+    }
+
+    final object NfcDisabled : io.github.alvaroq.nfcdocumentreader/ReadError { // io.github.alvaroq.nfcdocumentreader/ReadError.NfcDisabled|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/ReadError.NfcDisabled.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/ReadError.NfcDisabled.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/ReadError.NfcDisabled.toString|toString(){}[0]
+    }
+
+    final object NfcUnsupported : io.github.alvaroq.nfcdocumentreader/ReadError { // io.github.alvaroq.nfcdocumentreader/ReadError.NfcUnsupported|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/ReadError.NfcUnsupported.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/ReadError.NfcUnsupported.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/ReadError.NfcUnsupported.toString|toString(){}[0]
+    }
+}
+
+sealed class io.github.alvaroq.nfcdocumentreader/ReadEvent { // io.github.alvaroq.nfcdocumentreader/ReadEvent|null[0]
+    final class Finished : io.github.alvaroq.nfcdocumentreader/ReadEvent { // io.github.alvaroq.nfcdocumentreader/ReadEvent.Finished|null[0]
+        constructor <init>(io.github.alvaroq.nfcdocumentreader/ReadOutcome) // io.github.alvaroq.nfcdocumentreader/ReadEvent.Finished.<init>|<init>(io.github.alvaroq.nfcdocumentreader.ReadOutcome){}[0]
+
+        final val outcome // io.github.alvaroq.nfcdocumentreader/ReadEvent.Finished.outcome|{}outcome[0]
+            final fun <get-outcome>(): io.github.alvaroq.nfcdocumentreader/ReadOutcome // io.github.alvaroq.nfcdocumentreader/ReadEvent.Finished.outcome.<get-outcome>|<get-outcome>(){}[0]
+
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/ReadEvent.Finished.toString|toString(){}[0]
+    }
+
+    final class Progress : io.github.alvaroq.nfcdocumentreader/ReadEvent { // io.github.alvaroq.nfcdocumentreader/ReadEvent.Progress|null[0]
+        constructor <init>(io.github.alvaroq.nfcdocumentreader/ReadProgress) // io.github.alvaroq.nfcdocumentreader/ReadEvent.Progress.<init>|<init>(io.github.alvaroq.nfcdocumentreader.ReadProgress){}[0]
+
+        final val progress // io.github.alvaroq.nfcdocumentreader/ReadEvent.Progress.progress|{}progress[0]
+            final fun <get-progress>(): io.github.alvaroq.nfcdocumentreader/ReadProgress // io.github.alvaroq.nfcdocumentreader/ReadEvent.Progress.progress.<get-progress>|<get-progress>(){}[0]
+
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/ReadEvent.Progress.toString|toString(){}[0]
+    }
+}
+
+sealed class io.github.alvaroq.nfcdocumentreader/ReadOutcome { // io.github.alvaroq.nfcdocumentreader/ReadOutcome|null[0]
+    final class Failure : io.github.alvaroq.nfcdocumentreader/ReadOutcome { // io.github.alvaroq.nfcdocumentreader/ReadOutcome.Failure|null[0]
+        constructor <init>(io.github.alvaroq.nfcdocumentreader/ReadError) // io.github.alvaroq.nfcdocumentreader/ReadOutcome.Failure.<init>|<init>(io.github.alvaroq.nfcdocumentreader.ReadError){}[0]
+
+        final val error // io.github.alvaroq.nfcdocumentreader/ReadOutcome.Failure.error|{}error[0]
+            final fun <get-error>(): io.github.alvaroq.nfcdocumentreader/ReadError // io.github.alvaroq.nfcdocumentreader/ReadOutcome.Failure.error.<get-error>|<get-error>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/ReadOutcome.Failure.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/ReadOutcome.Failure.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/ReadOutcome.Failure.toString|toString(){}[0]
+    }
+
+    final class Success : io.github.alvaroq.nfcdocumentreader/ReadOutcome { // io.github.alvaroq.nfcdocumentreader/ReadOutcome.Success|null[0]
+        constructor <init>(io.github.alvaroq.nfcdocumentreader/DocumentReadResult) // io.github.alvaroq.nfcdocumentreader/ReadOutcome.Success.<init>|<init>(io.github.alvaroq.nfcdocumentreader.DocumentReadResult){}[0]
+
+        final val result // io.github.alvaroq.nfcdocumentreader/ReadOutcome.Success.result|{}result[0]
+            final fun <get-result>(): io.github.alvaroq.nfcdocumentreader/DocumentReadResult // io.github.alvaroq.nfcdocumentreader/ReadOutcome.Success.result.<get-result>|<get-result>(){}[0]
+
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/ReadOutcome.Success.toString|toString(){}[0]
+    }
+}
+
+sealed class io.github.alvaroq.nfcdocumentreader/TrustAnchors { // io.github.alvaroq.nfcdocumentreader/TrustAnchors|null[0]
+    final class Certificates : io.github.alvaroq.nfcdocumentreader/TrustAnchors { // io.github.alvaroq.nfcdocumentreader/TrustAnchors.Certificates|null[0]
+        constructor <init>(kotlin.collections/List<kotlin/ByteArray>) // io.github.alvaroq.nfcdocumentreader/TrustAnchors.Certificates.<init>|<init>(kotlin.collections.List<kotlin.ByteArray>){}[0]
+
+        final val derCertificates // io.github.alvaroq.nfcdocumentreader/TrustAnchors.Certificates.derCertificates|{}derCertificates[0]
+            final fun <get-derCertificates>(): kotlin.collections/List<kotlin/ByteArray> // io.github.alvaroq.nfcdocumentreader/TrustAnchors.Certificates.derCertificates.<get-derCertificates>|<get-derCertificates>(){}[0]
+
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/TrustAnchors.Certificates.toString|toString(){}[0]
+    }
+
+    final object None : io.github.alvaroq.nfcdocumentreader/TrustAnchors { // io.github.alvaroq.nfcdocumentreader/TrustAnchors.None|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader/TrustAnchors.None.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.alvaroq.nfcdocumentreader/TrustAnchors.None.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader/TrustAnchors.None.toString|toString(){}[0]
+    }
+}
+
+final fun (io.github.alvaroq.nfcdocumentreader/DocumentReadResult).io.github.alvaroq.nfcdocumentreader.ios/rawFileData(io.github.alvaroq.nfcdocumentreader/DocumentFile): platform.Foundation/NSData? // io.github.alvaroq.nfcdocumentreader.ios/rawFileData|rawFileData@io.github.alvaroq.nfcdocumentreader.DocumentReadResult(io.github.alvaroq.nfcdocumentreader.DocumentFile){}[0]
+final fun (io.github.alvaroq.nfcdocumentreader/FaceImage).io.github.alvaroq.nfcdocumentreader.ios/data(): platform.Foundation/NSData // io.github.alvaroq.nfcdocumentreader.ios/data|data@io.github.alvaroq.nfcdocumentreader.FaceImage(){}[0]
+final fun (io.github.alvaroq.nfcdocumentreader/ReadAttempt).io.github.alvaroq.nfcdocumentreader/asFlow(): kotlinx.coroutines.flow/Flow<io.github.alvaroq.nfcdocumentreader/ReadEvent> // io.github.alvaroq.nfcdocumentreader/asFlow|asFlow@io.github.alvaroq.nfcdocumentreader.ReadAttempt(){}[0]
+final fun io.github.alvaroq.nfcdocumentreader.engine/faceImageFromDg2(kotlin/ByteArray): io.github.alvaroq.nfcdocumentreader/FaceImage? // io.github.alvaroq.nfcdocumentreader.engine/faceImageFromDg2|faceImageFromDg2(kotlin.ByteArray){}[0]
+final fun io.github.alvaroq.nfcdocumentreader.engine/mrzFromDg1(kotlin/ByteArray): io.github.alvaroq.nfcdocumentreader.mrz/MrzData? // io.github.alvaroq.nfcdocumentreader.engine/mrzFromDg1|mrzFromDg1(kotlin.ByteArray){}[0]
+final fun io.github.alvaroq.nfcdocumentreader.ios/trustAnchorsOf(kotlin.collections/List<platform.Foundation/NSData>): io.github.alvaroq.nfcdocumentreader/TrustAnchors // io.github.alvaroq.nfcdocumentreader.ios/trustAnchorsOf|trustAnchorsOf(kotlin.collections.List<platform.Foundation.NSData>){}[0]
+final fun io.github.alvaroq.nfcdocumentreader.mrz/accessKeyFromMrzText(kotlin/String): io.github.alvaroq.nfcdocumentreader/AccessCredential.MrzKey? // io.github.alvaroq.nfcdocumentreader.mrz/accessKeyFromMrzText|accessKeyFromMrzText(kotlin.String){}[0]
+final fun io.github.alvaroq.nfcdocumentreader.mrz/parseMrz(kotlin/String): io.github.alvaroq.nfcdocumentreader.mrz/MrzData? // io.github.alvaroq.nfcdocumentreader.mrz/parseMrz|parseMrz(kotlin.String){}[0]
+final fun io.github.alvaroq.nfcdocumentreader.mrz/typedAccessKey(kotlin/String, kotlin/String, kotlin/String): io.github.alvaroq.nfcdocumentreader/AccessCredential.MrzKey? // io.github.alvaroq.nfcdocumentreader.mrz/typedAccessKey|typedAccessKey(kotlin.String;kotlin.String;kotlin.String){}[0]
+final fun io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy(kotlin/Function1<io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy.Builder, kotlin/Unit>): io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy // io.github.alvaroq.nfcdocumentreader/AuthenticityPolicy|AuthenticityPolicy(kotlin.Function1<io.github.alvaroq.nfcdocumentreader.AuthenticityPolicy.Builder,kotlin.Unit>){}[0]
+final fun io.github.alvaroq.nfcdocumentreader/ReadOptions(kotlin/Function1<io.github.alvaroq.nfcdocumentreader/ReadOptions.Builder, kotlin/Unit>): io.github.alvaroq.nfcdocumentreader/ReadOptions // io.github.alvaroq.nfcdocumentreader/ReadOptions|ReadOptions(kotlin.Function1<io.github.alvaroq.nfcdocumentreader.ReadOptions.Builder,kotlin.Unit>){}[0]

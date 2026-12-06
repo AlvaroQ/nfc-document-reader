@@ -1,0 +1,569 @@
+public abstract class io/github/alvaroq/nfcdocumentreader/AccessCredential {
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/AccessCredential$Can : io/github/alvaroq/nfcdocumentreader/AccessCredential {
+	public fun <init> (Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getNumber ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/AccessCredential$MrzKey : io/github/alvaroq/nfcdocumentreader/AccessCredential {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDateOfBirth ()Ljava/lang/String;
+	public final fun getDateOfExpiry ()Ljava/lang/String;
+	public final fun getDocumentNumber ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/AccessProtocol : java/lang/Enum {
+	public static final field BAC Lio/github/alvaroq/nfcdocumentreader/AccessProtocol;
+	public static final field PACE Lio/github/alvaroq/nfcdocumentreader/AccessProtocol;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/AccessProtocol;
+	public static fun values ()[Lio/github/alvaroq/nfcdocumentreader/AccessProtocol;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/AuthenticityPolicy {
+	public static final field Companion Lio/github/alvaroq/nfcdocumentreader/AuthenticityPolicy$Companion;
+	public final fun getAcceptDocumentsWithoutChipAuthentication ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/AuthenticityPolicy$Builder {
+	public fun <init> ()V
+	public final fun build ()Lio/github/alvaroq/nfcdocumentreader/AuthenticityPolicy;
+	public final fun getAcceptDocumentsWithoutChipAuthentication ()Z
+	public final fun setAcceptDocumentsWithoutChipAuthentication (Z)V
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/AuthenticityPolicy$Companion {
+	public final fun getStrict ()Lio/github/alvaroq/nfcdocumentreader/AuthenticityPolicy;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/BacFallback : java/lang/Enum {
+	public static final field ALWAYS Lio/github/alvaroq/nfcdocumentreader/BacFallback;
+	public static final field NEVER Lio/github/alvaroq/nfcdocumentreader/BacFallback;
+	public static final field WHEN_PACE_FAILS_WITHOUT_REJECTION Lio/github/alvaroq/nfcdocumentreader/BacFallback;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/BacFallback;
+	public static fun values ()[Lio/github/alvaroq/nfcdocumentreader/BacFallback;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/BiometricEncoding : java/lang/Enum {
+	public static final field ISO_19794_5 Lio/github/alvaroq/nfcdocumentreader/BiometricEncoding;
+	public static final field ISO_39794_5 Lio/github/alvaroq/nfcdocumentreader/BiometricEncoding;
+	public static final field UNKNOWN Lio/github/alvaroq/nfcdocumentreader/BiometricEncoding;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/BiometricEncoding;
+	public static fun values ()[Lio/github/alvaroq/nfcdocumentreader/BiometricEncoding;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/CheckReason : java/lang/Enum {
+	public static final field CERTIFICATE_NOT_VALID Lio/github/alvaroq/nfcdocumentreader/CheckReason;
+	public static final field DATA_UNREADABLE Lio/github/alvaroq/nfcdocumentreader/CheckReason;
+	public static final field MISMATCH Lio/github/alvaroq/nfcdocumentreader/CheckReason;
+	public static final field NONE Lio/github/alvaroq/nfcdocumentreader/CheckReason;
+	public static final field NOT_SUPPORTED_BY_DOCUMENT Lio/github/alvaroq/nfcdocumentreader/CheckReason;
+	public static final field NOT_SUPPORTED_BY_ENGINE Lio/github/alvaroq/nfcdocumentreader/CheckReason;
+	public static final field NO_MATCHING_TRUST_ANCHOR Lio/github/alvaroq/nfcdocumentreader/CheckReason;
+	public static final field NO_TRUST_ANCHORS Lio/github/alvaroq/nfcdocumentreader/CheckReason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/CheckReason;
+	public static fun values ()[Lio/github/alvaroq/nfcdocumentreader/CheckReason;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/CheckResult {
+	public static final field Companion Lio/github/alvaroq/nfcdocumentreader/CheckResult$Companion;
+	public fun <init> (Lio/github/alvaroq/nfcdocumentreader/CheckStatus;Lio/github/alvaroq/nfcdocumentreader/CheckReason;)V
+	public synthetic fun <init> (Lio/github/alvaroq/nfcdocumentreader/CheckStatus;Lio/github/alvaroq/nfcdocumentreader/CheckReason;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Lio/github/alvaroq/nfcdocumentreader/CheckReason;
+	public final fun getStatus ()Lio/github/alvaroq/nfcdocumentreader/CheckStatus;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/CheckResult$Companion {
+	public final fun failed (Lio/github/alvaroq/nfcdocumentreader/CheckReason;)Lio/github/alvaroq/nfcdocumentreader/CheckResult;
+	public static synthetic fun failed$default (Lio/github/alvaroq/nfcdocumentreader/CheckResult$Companion;Lio/github/alvaroq/nfcdocumentreader/CheckReason;ILjava/lang/Object;)Lio/github/alvaroq/nfcdocumentreader/CheckResult;
+	public final fun getPassed ()Lio/github/alvaroq/nfcdocumentreader/CheckResult;
+	public final fun notAvailable (Lio/github/alvaroq/nfcdocumentreader/CheckReason;)Lio/github/alvaroq/nfcdocumentreader/CheckResult;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/CheckStatus : java/lang/Enum {
+	public static final field FAILED Lio/github/alvaroq/nfcdocumentreader/CheckStatus;
+	public static final field NOT_AVAILABLE Lio/github/alvaroq/nfcdocumentreader/CheckStatus;
+	public static final field PASSED Lio/github/alvaroq/nfcdocumentreader/CheckStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/CheckStatus;
+	public static fun values ()[Lio/github/alvaroq/nfcdocumentreader/CheckStatus;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ChipAuthenticationMethod : java/lang/Enum {
+	public static final field ACTIVE_AUTHENTICATION Lio/github/alvaroq/nfcdocumentreader/ChipAuthenticationMethod;
+	public static final field CHIP_AUTHENTICATION Lio/github/alvaroq/nfcdocumentreader/ChipAuthenticationMethod;
+	public static final field NONE Lio/github/alvaroq/nfcdocumentreader/ChipAuthenticationMethod;
+	public static final field PACE_CAM Lio/github/alvaroq/nfcdocumentreader/ChipAuthenticationMethod;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/ChipAuthenticationMethod;
+	public static fun values ()[Lio/github/alvaroq/nfcdocumentreader/ChipAuthenticationMethod;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/DataGroup : java/lang/Enum {
+	public static final field DG1 Lio/github/alvaroq/nfcdocumentreader/DataGroup;
+	public static final field DG11 Lio/github/alvaroq/nfcdocumentreader/DataGroup;
+	public static final field DG12 Lio/github/alvaroq/nfcdocumentreader/DataGroup;
+	public static final field DG2 Lio/github/alvaroq/nfcdocumentreader/DataGroup;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getNumber ()I
+	public static fun valueOf (Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/DataGroup;
+	public static fun values ()[Lio/github/alvaroq/nfcdocumentreader/DataGroup;
+}
+
+public abstract class io/github/alvaroq/nfcdocumentreader/DiagnosticEvent {
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/DiagnosticEvent$Apdu : io/github/alvaroq/nfcdocumentreader/DiagnosticEvent {
+	public fun <init> ([B[B)V
+	public final fun getCommand ()[B
+	public final fun getResponse ()[B
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/DiagnosticEvent$Step : io/github/alvaroq/nfcdocumentreader/DiagnosticEvent {
+	public fun <init> (Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;Ljava/lang/String;)V
+	public synthetic fun <init> (Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDetail ()Ljava/lang/String;
+	public final fun getStep ()Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/DiagnosticStep : java/lang/Enum {
+	public static final field ACTIVE_AUTHENTICATION Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;
+	public static final field ATTEMPT_FINISHED Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;
+	public static final field ATTEMPT_STARTED Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;
+	public static final field BAC_FAILED Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;
+	public static final field BAC_STARTED Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;
+	public static final field BAC_SUCCEEDED Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;
+	public static final field CHIP_AUTHENTICATION Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;
+	public static final field DOCUMENT_DETECTED Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;
+	public static final field EXTENDED_LENGTH_FALLBACK Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;
+	public static final field FILE_READ Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;
+	public static final field PACE_FAILED Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;
+	public static final field PACE_STARTED Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;
+	public static final field PACE_SUCCEEDED Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;
+	public static final field PASSIVE_AUTHENTICATION Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;
+	public static final field RETRY Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;
+	public static fun values ()[Lio/github/alvaroq/nfcdocumentreader/DiagnosticStep;
+}
+
+public abstract interface class io/github/alvaroq/nfcdocumentreader/DiagnosticsSink {
+	public abstract fun onEvent (Lio/github/alvaroq/nfcdocumentreader/DiagnosticEvent;)V
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/DocumentFile : java/lang/Enum {
+	public static final field CARD_ACCESS Lio/github/alvaroq/nfcdocumentreader/DocumentFile;
+	public static final field COM Lio/github/alvaroq/nfcdocumentreader/DocumentFile;
+	public static final field DG1 Lio/github/alvaroq/nfcdocumentreader/DocumentFile;
+	public static final field DG11 Lio/github/alvaroq/nfcdocumentreader/DocumentFile;
+	public static final field DG12 Lio/github/alvaroq/nfcdocumentreader/DocumentFile;
+	public static final field DG14 Lio/github/alvaroq/nfcdocumentreader/DocumentFile;
+	public static final field DG15 Lio/github/alvaroq/nfcdocumentreader/DocumentFile;
+	public static final field DG2 Lio/github/alvaroq/nfcdocumentreader/DocumentFile;
+	public static final field SOD Lio/github/alvaroq/nfcdocumentreader/DocumentFile;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/DocumentFile;
+	public static fun values ()[Lio/github/alvaroq/nfcdocumentreader/DocumentFile;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/DocumentReadResult {
+	public fun <init> (Lio/github/alvaroq/nfcdocumentreader/mrz/MrzData;Lio/github/alvaroq/nfcdocumentreader/FaceImage;Lio/github/alvaroq/nfcdocumentreader/VerificationReport;Ljava/util/Map;Lio/github/alvaroq/nfcdocumentreader/AccessProtocol;[B)V
+	public synthetic fun <init> (Lio/github/alvaroq/nfcdocumentreader/mrz/MrzData;Lio/github/alvaroq/nfcdocumentreader/FaceImage;Lio/github/alvaroq/nfcdocumentreader/VerificationReport;Ljava/util/Map;Lio/github/alvaroq/nfcdocumentreader/AccessProtocol;[BILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAccessProtocol ()Lio/github/alvaroq/nfcdocumentreader/AccessProtocol;
+	public final fun getActiveAuthenticationSignature ()[B
+	public final fun getFaceImage ()Lio/github/alvaroq/nfcdocumentreader/FaceImage;
+	public final fun getMrz ()Lio/github/alvaroq/nfcdocumentreader/mrz/MrzData;
+	public final fun getRawFiles ()Ljava/util/Map;
+	public final fun getVerification ()Lio/github/alvaroq/nfcdocumentreader/VerificationReport;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/DocumentReader {
+	public fun <init> (Lio/github/alvaroq/nfcdocumentreader/engine/DocumentConnector;Lio/github/alvaroq/nfcdocumentreader/engine/ReaderEngine;)V
+	public final fun getAvailability ()Lio/github/alvaroq/nfcdocumentreader/NfcAvailability;
+	public final fun getEngineName ()Ljava/lang/String;
+	public final fun keepListening ()Lio/github/alvaroq/nfcdocumentreader/engine/ListeningHandle;
+	public final fun newAttempt (Lio/github/alvaroq/nfcdocumentreader/AccessCredential;Lio/github/alvaroq/nfcdocumentreader/ReadOptions;)Lio/github/alvaroq/nfcdocumentreader/ReadAttempt;
+	public static synthetic fun newAttempt$default (Lio/github/alvaroq/nfcdocumentreader/DocumentReader;Lio/github/alvaroq/nfcdocumentreader/AccessCredential;Lio/github/alvaroq/nfcdocumentreader/ReadOptions;ILjava/lang/Object;)Lio/github/alvaroq/nfcdocumentreader/ReadAttempt;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/DocumentReaderKt {
+	public static final fun asFlow (Lio/github/alvaroq/nfcdocumentreader/ReadAttempt;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/FaceImage {
+	public fun <init> ([BLio/github/alvaroq/nfcdocumentreader/FaceImageFormat;Lio/github/alvaroq/nfcdocumentreader/BiometricEncoding;)V
+	public final fun getBytes ()[B
+	public final fun getEncoding ()Lio/github/alvaroq/nfcdocumentreader/BiometricEncoding;
+	public final fun getFormat ()Lio/github/alvaroq/nfcdocumentreader/FaceImageFormat;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/FaceImageFormat : java/lang/Enum {
+	public static final field JPEG Lio/github/alvaroq/nfcdocumentreader/FaceImageFormat;
+	public static final field JPEG2000 Lio/github/alvaroq/nfcdocumentreader/FaceImageFormat;
+	public static final field UNKNOWN Lio/github/alvaroq/nfcdocumentreader/FaceImageFormat;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getMimeType ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/FaceImageFormat;
+	public static fun values ()[Lio/github/alvaroq/nfcdocumentreader/FaceImageFormat;
+}
+
+public abstract interface class io/github/alvaroq/nfcdocumentreader/MasterListVerifier {
+	public abstract fun verify ([BLjava/util/List;J)Ljava/util/List;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/NfcAvailability : java/lang/Enum {
+	public static final field AVAILABLE Lio/github/alvaroq/nfcdocumentreader/NfcAvailability;
+	public static final field DISABLED Lio/github/alvaroq/nfcdocumentreader/NfcAvailability;
+	public static final field UNSUPPORTED Lio/github/alvaroq/nfcdocumentreader/NfcAvailability;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/NfcAvailability;
+	public static fun values ()[Lio/github/alvaroq/nfcdocumentreader/NfcAvailability;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadAttempt {
+	public final fun cancel ()V
+	public final fun run (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun run$default (Lio/github/alvaroq/nfcdocumentreader/ReadAttempt;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public abstract class io/github/alvaroq/nfcdocumentreader/ReadError {
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadError$Cancelled : io/github/alvaroq/nfcdocumentreader/ReadError {
+	public static final field INSTANCE Lio/github/alvaroq/nfcdocumentreader/ReadError$Cancelled;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadError$ConnectionLost : io/github/alvaroq/nfcdocumentreader/ReadError {
+	public static final field INSTANCE Lio/github/alvaroq/nfcdocumentreader/ReadError$ConnectionLost;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadError$CredentialNotUsable : io/github/alvaroq/nfcdocumentreader/ReadError {
+	public static final field INSTANCE Lio/github/alvaroq/nfcdocumentreader/ReadError$CredentialNotUsable;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadError$CredentialRejected : io/github/alvaroq/nfcdocumentreader/ReadError {
+	public static final field INSTANCE Lio/github/alvaroq/nfcdocumentreader/ReadError$CredentialRejected;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadError$DocumentNotDetected : io/github/alvaroq/nfcdocumentreader/ReadError {
+	public static final field INSTANCE Lio/github/alvaroq/nfcdocumentreader/ReadError$DocumentNotDetected;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadError$DocumentUnsupported : io/github/alvaroq/nfcdocumentreader/ReadError {
+	public static final field INSTANCE Lio/github/alvaroq/nfcdocumentreader/ReadError$DocumentUnsupported;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadError$NfcDisabled : io/github/alvaroq/nfcdocumentreader/ReadError {
+	public static final field INSTANCE Lio/github/alvaroq/nfcdocumentreader/ReadError$NfcDisabled;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadError$NfcUnsupported : io/github/alvaroq/nfcdocumentreader/ReadError {
+	public static final field INSTANCE Lio/github/alvaroq/nfcdocumentreader/ReadError$NfcUnsupported;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadError$Unexpected : io/github/alvaroq/nfcdocumentreader/ReadError {
+	public fun <init> (Ljava/lang/String;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKind ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract class io/github/alvaroq/nfcdocumentreader/ReadEvent {
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadEvent$Finished : io/github/alvaroq/nfcdocumentreader/ReadEvent {
+	public fun <init> (Lio/github/alvaroq/nfcdocumentreader/ReadOutcome;)V
+	public final fun getOutcome ()Lio/github/alvaroq/nfcdocumentreader/ReadOutcome;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadEvent$Progress : io/github/alvaroq/nfcdocumentreader/ReadEvent {
+	public fun <init> (Lio/github/alvaroq/nfcdocumentreader/ReadProgress;)V
+	public final fun getProgress ()Lio/github/alvaroq/nfcdocumentreader/ReadProgress;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadOptions {
+	public static final field Companion Lio/github/alvaroq/nfcdocumentreader/ReadOptions$Companion;
+	public final fun getActiveAuthenticationChallenge ()[B
+	public final fun getBacFallback ()Lio/github/alvaroq/nfcdocumentreader/BacFallback;
+	public final fun getDataGroups ()Ljava/util/Set;
+	public final fun getDiagnostics ()Lio/github/alvaroq/nfcdocumentreader/DiagnosticsSink;
+	public final fun getDocumentTimeout-FghU774 ()Lkotlin/time/Duration;
+	public final fun getExtendedLengthApdus ()Z
+	public final fun getPromptMessages ()Lio/github/alvaroq/nfcdocumentreader/SystemPromptMessages;
+	public final fun getRetriesAfterConnectionLoss ()I
+	public final fun getRetriesAfterRejectedCredential ()I
+	public final fun getTraceApdus ()Z
+	public final fun getTrustAnchors ()Lio/github/alvaroq/nfcdocumentreader/TrustAnchors;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadOptions$Builder {
+	public fun <init> ()V
+	public final fun build ()Lio/github/alvaroq/nfcdocumentreader/ReadOptions;
+	public final fun getActiveAuthenticationChallenge ()[B
+	public final fun getBacFallback ()Lio/github/alvaroq/nfcdocumentreader/BacFallback;
+	public final fun getDataGroups ()Ljava/util/Set;
+	public final fun getDiagnostics ()Lio/github/alvaroq/nfcdocumentreader/DiagnosticsSink;
+	public final fun getDocumentTimeout-FghU774 ()Lkotlin/time/Duration;
+	public final fun getExtendedLengthApdus ()Z
+	public final fun getPromptMessages ()Lio/github/alvaroq/nfcdocumentreader/SystemPromptMessages;
+	public final fun getRetriesAfterConnectionLoss ()I
+	public final fun getRetriesAfterRejectedCredential ()I
+	public final fun getTraceApdus ()Z
+	public final fun getTrustAnchors ()Lio/github/alvaroq/nfcdocumentreader/TrustAnchors;
+	public final fun setActiveAuthenticationChallenge ([B)V
+	public final fun setBacFallback (Lio/github/alvaroq/nfcdocumentreader/BacFallback;)V
+	public final fun setDataGroups (Ljava/util/Set;)V
+	public final fun setDiagnostics (Lio/github/alvaroq/nfcdocumentreader/DiagnosticsSink;)V
+	public final fun setDocumentTimeout-BwNAW2A (Lkotlin/time/Duration;)V
+	public final fun setExtendedLengthApdus (Z)V
+	public final fun setPromptMessages (Lio/github/alvaroq/nfcdocumentreader/SystemPromptMessages;)V
+	public final fun setRetriesAfterConnectionLoss (I)V
+	public final fun setRetriesAfterRejectedCredential (I)V
+	public final fun setTraceApdus (Z)V
+	public final fun setTrustAnchors (Lio/github/alvaroq/nfcdocumentreader/TrustAnchors;)V
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadOptions$Companion {
+	public final fun getDefault ()Lio/github/alvaroq/nfcdocumentreader/ReadOptions;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadOptionsKt {
+	public static final fun ReadOptions (Lkotlin/jvm/functions/Function1;)Lio/github/alvaroq/nfcdocumentreader/ReadOptions;
+}
+
+public abstract class io/github/alvaroq/nfcdocumentreader/ReadOutcome {
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadOutcome$Failure : io/github/alvaroq/nfcdocumentreader/ReadOutcome {
+	public fun <init> (Lio/github/alvaroq/nfcdocumentreader/ReadError;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Lio/github/alvaroq/nfcdocumentreader/ReadError;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadOutcome$Success : io/github/alvaroq/nfcdocumentreader/ReadOutcome {
+	public fun <init> (Lio/github/alvaroq/nfcdocumentreader/DocumentReadResult;)V
+	public final fun getResult ()Lio/github/alvaroq/nfcdocumentreader/DocumentReadResult;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadProgress : java/lang/Enum {
+	public static final field OPENING Lio/github/alvaroq/nfcdocumentreader/ReadProgress;
+	public static final field READING_DATA Lio/github/alvaroq/nfcdocumentreader/ReadProgress;
+	public static final field READING_PHOTO Lio/github/alvaroq/nfcdocumentreader/ReadProgress;
+	public static final field VERIFYING Lio/github/alvaroq/nfcdocumentreader/ReadProgress;
+	public static final field WAITING_FOR_DOCUMENT Lio/github/alvaroq/nfcdocumentreader/ReadProgress;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/ReadProgress;
+	public static fun values ()[Lio/github/alvaroq/nfcdocumentreader/ReadProgress;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/ReadResultKt {
+	public static final fun AuthenticityPolicy (Lkotlin/jvm/functions/Function1;)Lio/github/alvaroq/nfcdocumentreader/AuthenticityPolicy;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/SystemPromptMessages {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getFailure ()Ljava/lang/String;
+	public final fun getReading ()Ljava/lang/String;
+	public final fun getSuccess ()Ljava/lang/String;
+	public final fun getWaitingForDocument ()Ljava/lang/String;
+}
+
+public abstract class io/github/alvaroq/nfcdocumentreader/TrustAnchors {
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/TrustAnchors$Certificates : io/github/alvaroq/nfcdocumentreader/TrustAnchors {
+	public fun <init> (Ljava/util/List;)V
+	public final fun getDerCertificates ()Ljava/util/List;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/TrustAnchors$None : io/github/alvaroq/nfcdocumentreader/TrustAnchors {
+	public static final field INSTANCE Lio/github/alvaroq/nfcdocumentreader/TrustAnchors$None;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/VerificationReport {
+	public fun <init> (Lio/github/alvaroq/nfcdocumentreader/CheckResult;Lio/github/alvaroq/nfcdocumentreader/CheckResult;Lio/github/alvaroq/nfcdocumentreader/CheckResult;Lio/github/alvaroq/nfcdocumentreader/CheckResult;Lio/github/alvaroq/nfcdocumentreader/ChipAuthenticationMethod;)V
+	public synthetic fun <init> (Lio/github/alvaroq/nfcdocumentreader/CheckResult;Lio/github/alvaroq/nfcdocumentreader/CheckResult;Lio/github/alvaroq/nfcdocumentreader/CheckResult;Lio/github/alvaroq/nfcdocumentreader/CheckResult;Lio/github/alvaroq/nfcdocumentreader/ChipAuthenticationMethod;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getChipAuthenticationMethod ()Lio/github/alvaroq/nfcdocumentreader/ChipAuthenticationMethod;
+	public final fun getChipAuthenticity ()Lio/github/alvaroq/nfcdocumentreader/CheckResult;
+	public final fun getDataGroupHashes ()Lio/github/alvaroq/nfcdocumentreader/CheckResult;
+	public final fun getSodSignature ()Lio/github/alvaroq/nfcdocumentreader/CheckResult;
+	public final fun getTrustChain ()Lio/github/alvaroq/nfcdocumentreader/CheckResult;
+	public final fun isAuthentic ()Z
+	public final fun isAuthentic (Lio/github/alvaroq/nfcdocumentreader/AuthenticityPolicy;)Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/android/AndroidDocumentConnector : io/github/alvaroq/nfcdocumentreader/engine/DocumentConnector {
+	public fun <init> (Landroid/app/Activity;)V
+	public fun availability ()Lio/github/alvaroq/nfcdocumentreader/NfcAvailability;
+	public fun connect (Lio/github/alvaroq/nfcdocumentreader/engine/ConnectRequest;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun keepListening ()Lio/github/alvaroq/nfcdocumentreader/engine/ListeningHandle;
+}
+
+public abstract interface class io/github/alvaroq/nfcdocumentreader/engine/ChipTransport {
+	public abstract fun getSupportsExtendedLength ()Z
+	public abstract fun transceive ([B)[B
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/engine/ConnectRequest {
+	public synthetic fun <init> (Lkotlin/time/Duration;Lio/github/alvaroq/nfcdocumentreader/SystemPromptMessages;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getMessages ()Lio/github/alvaroq/nfcdocumentreader/SystemPromptMessages;
+	public final fun getTimeout-FghU774 ()Lkotlin/time/Duration;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/engine/ConnectionLostException : java/lang/Exception {
+	public fun <init> ()V
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/engine/DocumentArrivals {
+	public fun <init> ()V
+	public final fun clear ()V
+	public final fun next (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun offer (Ljava/lang/Object;)V
+}
+
+public abstract interface class io/github/alvaroq/nfcdocumentreader/engine/DocumentConnection {
+	public abstract fun getTransport ()Lio/github/alvaroq/nfcdocumentreader/engine/ChipTransport;
+	public fun showProgress (Lio/github/alvaroq/nfcdocumentreader/ReadProgress;)V
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/engine/DocumentConnection$DefaultImpls {
+	public static fun showProgress (Lio/github/alvaroq/nfcdocumentreader/engine/DocumentConnection;Lio/github/alvaroq/nfcdocumentreader/ReadProgress;)V
+}
+
+public abstract interface class io/github/alvaroq/nfcdocumentreader/engine/DocumentConnector {
+	public abstract fun availability ()Lio/github/alvaroq/nfcdocumentreader/NfcAvailability;
+	public abstract fun connect (Lio/github/alvaroq/nfcdocumentreader/engine/ConnectRequest;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun keepListening ()Lio/github/alvaroq/nfcdocumentreader/engine/ListeningHandle;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/engine/DocumentConnector$DefaultImpls {
+	public static fun keepListening (Lio/github/alvaroq/nfcdocumentreader/engine/DocumentConnector;)Lio/github/alvaroq/nfcdocumentreader/engine/ListeningHandle;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/engine/DocumentNotDetectedException : java/lang/Exception {
+	public fun <init> ()V
+}
+
+public abstract interface annotation class io/github/alvaroq/nfcdocumentreader/engine/EngineApi : java/lang/annotation/Annotation {
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/engine/EngineRequest {
+	public fun <init> (Lio/github/alvaroq/nfcdocumentreader/engine/ChipTransport;Lio/github/alvaroq/nfcdocumentreader/AccessCredential;Lio/github/alvaroq/nfcdocumentreader/ReadOptions;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)V
+	public final fun getCredential ()Lio/github/alvaroq/nfcdocumentreader/AccessCredential;
+	public final fun getOnProgress ()Lkotlin/jvm/functions/Function1;
+	public final fun getOptions ()Lio/github/alvaroq/nfcdocumentreader/ReadOptions;
+	public final fun getTrace ()Lkotlin/jvm/functions/Function2;
+	public final fun getTransport ()Lio/github/alvaroq/nfcdocumentreader/engine/ChipTransport;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/engine/LdsKt {
+	public static final fun faceImageFromDg2 ([B)Lio/github/alvaroq/nfcdocumentreader/FaceImage;
+	public static final fun mrzFromDg1 ([B)Lio/github/alvaroq/nfcdocumentreader/mrz/MrzData;
+}
+
+public abstract interface class io/github/alvaroq/nfcdocumentreader/engine/ListeningHandle {
+	public abstract fun close ()V
+}
+
+public abstract interface class io/github/alvaroq/nfcdocumentreader/engine/ReaderEngine {
+	public abstract fun getName ()Ljava/lang/String;
+	public abstract fun read (Lio/github/alvaroq/nfcdocumentreader/engine/EngineRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/engine/UserCancelledException : java/lang/Exception {
+	public fun <init> ()V
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/mrz/MrzData {
+	public fun <init> (Lio/github/alvaroq/nfcdocumentreader/mrz/MrzFormat;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V
+	public final fun accessKey ()Lio/github/alvaroq/nfcdocumentreader/AccessCredential$MrzKey;
+	public final fun getCheckDigitsValid ()Z
+	public final fun getDateOfBirth ()Ljava/lang/String;
+	public final fun getDateOfExpiry ()Ljava/lang/String;
+	public final fun getDocumentCode ()Ljava/lang/String;
+	public final fun getDocumentNumber ()Ljava/lang/String;
+	public final fun getFormat ()Lio/github/alvaroq/nfcdocumentreader/mrz/MrzFormat;
+	public final fun getGivenNames ()Ljava/lang/String;
+	public final fun getIssuingState ()Ljava/lang/String;
+	public final fun getNationality ()Ljava/lang/String;
+	public final fun getOptionalData ()Ljava/lang/String;
+	public final fun getSex ()Ljava/lang/String;
+	public final fun getSurname ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/mrz/MrzFormat : java/lang/Enum {
+	public static final field TD1 Lio/github/alvaroq/nfcdocumentreader/mrz/MrzFormat;
+	public static final field TD2 Lio/github/alvaroq/nfcdocumentreader/mrz/MrzFormat;
+	public static final field TD3 Lio/github/alvaroq/nfcdocumentreader/mrz/MrzFormat;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/mrz/MrzFormat;
+	public static fun values ()[Lio/github/alvaroq/nfcdocumentreader/mrz/MrzFormat;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/mrz/MrzParserKt {
+	public static final fun accessKeyFromMrzText (Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/AccessCredential$MrzKey;
+	public static final fun parseMrz (Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/mrz/MrzData;
+	public static final fun typedAccessKey (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/AccessCredential$MrzKey;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/mrz/MrzScanConfirmation {
+	public fun <init> ()V
+	public final fun offer (Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/AccessCredential$MrzKey;
+}
+

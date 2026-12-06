@@ -1,0 +1,6 @@
+// Signing settings belong to whoever builds the app, not to the project.
+// To run the app on a device, create Local.xcconfig next to this file (git
+// ignores it) with one line:
+//
+//   DEVELOPMENT_TEAM = <your Apple developer team identifier>
+#include? "Local.xcconfig"

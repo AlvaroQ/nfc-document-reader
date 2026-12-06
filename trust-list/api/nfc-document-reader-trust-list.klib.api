@@ -1,0 +1,63 @@
+// Klib ABI Dump
+// Targets: [iosArm64, iosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <io.github.alvaroq:nfc-document-reader-trust-list>
+final enum class io.github.alvaroq.nfcdocumentreader.trustlist/TrustListFailure : kotlin/Enum<io.github.alvaroq.nfcdocumentreader.trustlist/TrustListFailure> { // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListFailure|null[0]
+    enum entry DOWNLOAD_FAILED // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListFailure.DOWNLOAD_FAILED|null[0]
+    enum entry NOT_VERIFIED // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListFailure.NOT_VERIFIED|null[0]
+    enum entry STORAGE_FAILED // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListFailure.STORAGE_FAILED|null[0]
+
+    final val entries // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListFailure.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.alvaroq.nfcdocumentreader.trustlist/TrustListFailure> // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListFailure.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.alvaroq.nfcdocumentreader.trustlist/TrustListFailure // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListFailure.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.alvaroq.nfcdocumentreader.trustlist/TrustListFailure> // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListFailure.values|values#static(){}[0]
+}
+
+final class io.github.alvaroq.nfcdocumentreader.trustlist/MasterListSource { // io.github.alvaroq.nfcdocumentreader.trustlist/MasterListSource|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin.collections/List<kotlin/ByteArray>) // io.github.alvaroq.nfcdocumentreader.trustlist/MasterListSource.<init>|<init>(kotlin.String;kotlin.String;kotlin.collections.List<kotlin.ByteArray>){}[0]
+
+    final val issuerCertificates // io.github.alvaroq.nfcdocumentreader.trustlist/MasterListSource.issuerCertificates|{}issuerCertificates[0]
+        final fun <get-issuerCertificates>(): kotlin.collections/List<kotlin/ByteArray> // io.github.alvaroq.nfcdocumentreader.trustlist/MasterListSource.issuerCertificates.<get-issuerCertificates>|<get-issuerCertificates>(){}[0]
+    final val name // io.github.alvaroq.nfcdocumentreader.trustlist/MasterListSource.name|{}name[0]
+        final fun <get-name>(): kotlin/String // io.github.alvaroq.nfcdocumentreader.trustlist/MasterListSource.name.<get-name>|<get-name>(){}[0]
+    final val url // io.github.alvaroq.nfcdocumentreader.trustlist/MasterListSource.url|{}url[0]
+        final fun <get-url>(): kotlin/String // io.github.alvaroq.nfcdocumentreader.trustlist/MasterListSource.url.<get-url>|<get-url>(){}[0]
+
+    final fun toString(): kotlin/String // io.github.alvaroq.nfcdocumentreader.trustlist/MasterListSource.toString|toString(){}[0]
+}
+
+final class io.github.alvaroq.nfcdocumentreader.trustlist/TrustListLoader { // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListLoader|null[0]
+    final suspend fun load(): io.github.alvaroq.nfcdocumentreader.trustlist/TrustListResult // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListLoader.load|load(){}[0]
+
+    final object Companion { // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListLoader.Companion|null[0]
+        final const val MAX_DOWNLOAD_BYTES // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListLoader.Companion.MAX_DOWNLOAD_BYTES|{}MAX_DOWNLOAD_BYTES[0]
+            final fun <get-MAX_DOWNLOAD_BYTES>(): kotlin/Int // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListLoader.Companion.MAX_DOWNLOAD_BYTES.<get-MAX_DOWNLOAD_BYTES>|<get-MAX_DOWNLOAD_BYTES>(){}[0]
+    }
+}
+
+sealed class io.github.alvaroq.nfcdocumentreader.trustlist/TrustListResult { // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListResult|null[0]
+    final fun trustAnchorsOrNone(): io.github.alvaroq.nfcdocumentreader/TrustAnchors // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListResult.trustAnchorsOrNone|trustAnchorsOrNone(){}[0]
+
+    final class Available : io.github.alvaroq.nfcdocumentreader.trustlist/TrustListResult { // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListResult.Available|null[0]
+        final val fetchedAtEpochSeconds // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListResult.Available.fetchedAtEpochSeconds|{}fetchedAtEpochSeconds[0]
+            final fun <get-fetchedAtEpochSeconds>(): kotlin/Long // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListResult.Available.fetchedAtEpochSeconds.<get-fetchedAtEpochSeconds>|<get-fetchedAtEpochSeconds>(){}[0]
+        final val refreshFailure // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListResult.Available.refreshFailure|{}refreshFailure[0]
+            final fun <get-refreshFailure>(): io.github.alvaroq.nfcdocumentreader.trustlist/TrustListFailure? // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListResult.Available.refreshFailure.<get-refreshFailure>|<get-refreshFailure>(){}[0]
+        final val refreshed // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListResult.Available.refreshed|{}refreshed[0]
+            final fun <get-refreshed>(): kotlin/Boolean // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListResult.Available.refreshed.<get-refreshed>|<get-refreshed>(){}[0]
+        final val trustAnchors // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListResult.Available.trustAnchors|{}trustAnchors[0]
+            final fun <get-trustAnchors>(): io.github.alvaroq.nfcdocumentreader/TrustAnchors.Certificates // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListResult.Available.trustAnchors.<get-trustAnchors>|<get-trustAnchors>(){}[0]
+    }
+
+    final class Unavailable : io.github.alvaroq.nfcdocumentreader.trustlist/TrustListResult { // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListResult.Unavailable|null[0]
+        final val reason // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListResult.Unavailable.reason|{}reason[0]
+            final fun <get-reason>(): io.github.alvaroq.nfcdocumentreader.trustlist/TrustListFailure // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListResult.Unavailable.reason.<get-reason>|<get-reason>(){}[0]
+    }
+}
+
+final fun io.github.alvaroq.nfcdocumentreader.trustlist/TrustListLoader(io.github.alvaroq.nfcdocumentreader.trustlist/MasterListSource, io.github.alvaroq.nfcdocumentreader/MasterListVerifier, kotlin/String, kotlin.time/Duration = ...): io.github.alvaroq.nfcdocumentreader.trustlist/TrustListLoader // io.github.alvaroq.nfcdocumentreader.trustlist/TrustListLoader|TrustListLoader(io.github.alvaroq.nfcdocumentreader.trustlist.MasterListSource;io.github.alvaroq.nfcdocumentreader.MasterListVerifier;kotlin.String;kotlin.time.Duration){}[0]

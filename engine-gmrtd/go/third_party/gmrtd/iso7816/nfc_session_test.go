@@ -1,0 +1,1019 @@
+package iso7816
+
+import (
+	"bytes"
+	"errors"
+	"testing"
+
+	"github.com/gmrtd/gmrtd/cryptoutils"
+	"github.com/gmrtd/gmrtd/internal/testlog"
+	"github.com/gmrtd/gmrtd/tlv"
+	"github.com/gmrtd/gmrtd/utils"
+)
+
+func TestSelectAidMrtd(t *testing.T) {
+	var nfc *NfcSession
+
+	{
+		var transceiver *MockTransceiver = new(MockTransceiver)
+
+		// add in expected request/response tuples
+		transceiver.AddReqRsp("00A4040C07A0000002471001", "9000")
+
+		nfc = NewNfcSession(transceiver)
+	}
+
+	selected, err := nfc.SelectAid([]byte(utils.HexToBytes("A0000002471001")))
+
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+
+	if !selected {
+		t.Errorf("Unable to SELECT AID")
+	}
+}
+
+func TestNfcSessionSecureMessagingTDES(t *testing.T) {
+	// Worked example from 9303p11 D.4 SECURE MESSAGING
+	logs := testlog.CaptureDebug(t)
+
+	expEfComData := utils.HexToBytes("60145F0104303130365F36063034303030305C026175")
+
+	var nfc *NfcSession
+
+	{
+		var transceiver *MockTransceiver = new(MockTransceiver)
+
+		// add in expected request/response tuples
+		transceiver.AddReqRsp("0CA4020C158709016375432908C044F68E08BF8B92D635FF24F800", "990290008E08FA855A5D4C50A8ED9000")
+		transceiver.AddReqRsp("0CB000000D9701048E08ED6705417E96BA5500", "8709019FF0EC34F9922651990290008E08AD55CC17140B2DED9000")
+		transceiver.AddReqRsp("0CB000040D9701128E082EA28A70F3C7B53500", "871901FB9235F4E4037F2327DCC8964F1F9B8C30F42C8E2FFF224A990290008E08C8B2787EAEA07D749000")
+
+		nfc = NewNfcSession(transceiver)
+	}
+
+	var err error
+
+	sm, err := NewSecureMessaging(cryptoutils.TDES, utils.HexToBytes("979EC13B1CBFE9DCD01AB0FED307EAE5"), utils.HexToBytes("F1CB1F1FB5ADF208806B89DC579DC1F8"))
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+	nfc.SetSecureMessaging(sm)
+
+	err = nfc.SM().SetSSC(utils.HexToBytes("887022120C06C226"))
+	if err != nil {
+		t.Fatalf("Unexpected error: %s", err)
+	}
+
+	// Read EF.COM
+	actEfComData, err := nfc.ReadFile(0x011e)
+	if err != nil {
+		t.Errorf("ReadFile error: %s", err)
+	}
+
+	if !bytes.Equal(actEfComData, expEfComData) {
+		t.Errorf("Incorrect EF.COM data (Exp:%x, Act:%x)", expEfComData, actEfComData)
+	}
+
+	if !bytes.Equal(sm.ssc, utils.HexToBytes("887022120C06C22C")) {
+		t.Errorf("Incorrect SSC")
+	}
+
+	// decrypted file data is the holder's personal data for a DG, so must not be logged
+	testlog.AssertNoSecrets(t, logs.String(), map[string]string{
+		"decrypted response (header)":    "60145F01",
+		"decrypted response (remainder)": "04303130365F36063034303030305C026175",
+	})
+}
+
+func TestNfcSessionSecureMessagingAES(t *testing.T) {
+	expEfComData := utils.HexToBytes("60185F0104303130385F36063034303030305C06617563766D6E")
+
+	var nfc *NfcSession
+
+	{
+		var transceiver *MockTransceiver = new(MockTransceiver)
+
+		// add in expected request/response tuples
+		transceiver.AddReqRsp("0CA4020C1D8711011D35E7EB510E21A0DD12380D9AD2B92D8E0828CB68B81D3FAFC000", "990290008E08E083EAA61ADABFCE9000")
+		transceiver.AddReqRsp("0CB000000D9701048E084AFC933E0CDBE5F000", "871101D8059A9CF835105082CA2B1837E4AEC0990290008E08B36DB56761D706BB9000")
+		transceiver.AddReqRsp("0CB000040D9701168E0811F7EFC907D1F27400", "87210142E919C115FAF69350B01813D77A9E8D91912A7F717AFD073F199070E61B79C6990290008E083382E3D983F441369000")
+
+		nfc = NewNfcSession(transceiver)
+	}
+
+	var err error
+
+	sm, err := NewSecureMessaging(cryptoutils.AES, utils.HexToBytes("74B94F408BBB2CD92571FD5B6370A94CCE7A2FA42AE3EB4DA47B97CE6EAA24C6"), utils.HexToBytes("9E28D5D9FF1D979BE752E8926BF0E1D35A440FC0AEFC4AA3BC5610055AC8B113"))
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+	nfc.SetSecureMessaging(sm)
+
+	err = nfc.SM().SetSSC(utils.HexToBytes("00000000000000000000000000000020"))
+	if err != nil {
+		t.Fatalf("Unexpected error: %s", err)
+	}
+
+	// Read EF.COM
+	actEfComData, err := nfc.ReadFile(0x011e)
+	if err != nil {
+		t.Errorf("ReadFile error: %s", err)
+	}
+
+	if !bytes.Equal(actEfComData, expEfComData) {
+		t.Errorf("Incorrect EF.COM data (Exp:%x, Act:%x)", expEfComData, actEfComData)
+	}
+
+	if !bytes.Equal(sm.ssc, utils.HexToBytes("00000000000000000000000000000026")) {
+		t.Errorf("Incorrect SSC")
+	}
+}
+
+func TestGetChallengeHappy(t *testing.T) {
+	var nfc *NfcSession = NewNfcSession(&StaticTransceiver{utils.HexToBytes("0123456789ABCDEF9000")})
+
+	challenge, err := nfc.GetChallenge(8)
+
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+
+	if !bytes.Equal(challenge, utils.HexToBytes("0123456789ABCDEF")) {
+		t.Errorf("Challenge differs to expected")
+	}
+}
+
+func TestGetChallengeErrors(t *testing.T) {
+	testCases := []struct {
+		transceiver     Transceiver
+		challengeLength int
+	}{
+		{
+			// error: no response
+			transceiver:     &StaticTransceiver{nil},
+			challengeLength: 8,
+		},
+		{
+			// error: bad rApdu status (6FFF: card dead)
+			transceiver:     &StaticTransceiver{utils.HexToBytes("6FFF")},
+			challengeLength: 8,
+		},
+		{
+			// error: bad response length (9 bytes instead of 8)
+			transceiver:     &StaticTransceiver{utils.HexToBytes("0123456789ABCDEF119000")},
+			challengeLength: 8,
+		},
+	}
+	for _, tc := range testCases {
+		var nfc *NfcSession = NewNfcSession(tc.transceiver)
+
+		_, err := nfc.GetChallenge(tc.challengeLength)
+
+		if err == nil {
+			t.Errorf("Error expected")
+		}
+	}
+}
+
+func TestDoInternalAuthenticateHappy(t *testing.T) {
+	var nfc *NfcSession = NewNfcSession(&StaticTransceiver{utils.HexToBytes("0123456789ABCDEF01239000")})
+	var rndIfd []byte = make([]byte, 20)
+
+	_, err := nfc.InternalAuthenticate(rndIfd)
+	if err != nil {
+		t.Errorf("unexpected error: %s", err)
+	}
+}
+
+func TestDoInternalAuthenticateNoRspErr(t *testing.T) {
+	var nfc *NfcSession = NewNfcSession(&StaticTransceiver{})
+	var rndIfd []byte = make([]byte, 20)
+
+	_, err := nfc.InternalAuthenticate(rndIfd)
+	// NB expect error due to lack of RApdu response
+	if err == nil {
+		t.Errorf("expected error")
+	}
+}
+
+func TestDoInternalAuthenticateCardDeadErr(t *testing.T) {
+	var nfc *NfcSession = NewNfcSession(&StaticTransceiver{RApdu: utils.HexToBytes("6FFF")}) // NB 6FFF = Card Dead
+	var rndIfd []byte = make([]byte, 20)
+
+	_, err := nfc.InternalAuthenticate(rndIfd)
+	// NB expect error due to RApdu error
+	if err == nil {
+		t.Errorf("expected error")
+	}
+}
+
+func TestExternalAuthenticateHappy(t *testing.T) {
+	var nfc *NfcSession = NewNfcSession(&StaticTransceiver{utils.HexToBytes("0123456789ABCDEF01239000")})
+
+	rspBytes, err := nfc.ExternalAuthenticate(utils.HexToBytes("01234567"), 10)
+
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+
+	if !bytes.Equal(rspBytes, utils.HexToBytes("0123456789ABCDEF0123")) {
+		t.Errorf("Response differs to expected")
+	}
+}
+
+func TestExternalAuthenticateErrors(t *testing.T) {
+	testCases := []struct {
+		transceiver Transceiver
+		data        []byte
+		le          int
+	}{
+		{
+			// error: no response
+			transceiver: &StaticTransceiver{nil},
+			data:        utils.HexToBytes("01234567"),
+			le:          10,
+		},
+		{
+			// error: bad rApdu status (6FFF: card dead)
+			transceiver: &StaticTransceiver{utils.HexToBytes("6FFF")},
+			data:        utils.HexToBytes("01234567"),
+			le:          10,
+		},
+		{
+			// error: bad response length (9 bytes instead of 10)
+			transceiver: &StaticTransceiver{utils.HexToBytes("0123456789ABCDEF019000")},
+			data:        utils.HexToBytes("01234567"),
+			le:          10,
+		},
+	}
+	for _, tc := range testCases {
+		var nfc *NfcSession = NewNfcSession(tc.transceiver)
+
+		_, err := nfc.ExternalAuthenticate(tc.data, tc.le)
+
+		if err == nil {
+			t.Errorf("Error expected")
+		}
+	}
+}
+
+func TestGeneralAuthenticateHappy(t *testing.T) {
+	testCases := []struct {
+		cmdChaining bool
+		data        []byte
+		expCApdu    string
+		expRApdu    string
+		expData     []byte
+	}{
+		{
+			cmdChaining: true,
+			data:        utils.HexToBytes("7c43834104888e35d7ea83aa53e93beb418b4ca0d10870cec199d39ae10748dcf5f98015b08f97aa28a09edcef4a12a6a4cd76342184c2182940901ac3049054f8a46a7bc4"),
+			expCApdu:    "10860000457c43834104888e35d7ea83aa53e93beb418b4ca0d10870cec199d39ae10748dcf5f98015b08f97aa28a09edcef4a12a6a4cd76342184c2182940901ac3049054f8a46a7bc400",
+			expRApdu:    "7c43844104398a30a7eb4eb1cf05320f5cbb57ab973aaa17b53cee8042aa5a4bd7cc52be9c956f68718d73b3377323f74e38c79df3558c19b9bc2c918541b7685f87e028d09000",
+			expData:     utils.HexToBytes("7c43844104398a30a7eb4eb1cf05320f5cbb57ab973aaa17b53cee8042aa5a4bd7cc52be9c956f68718d73b3377323f74e38c79df3558c19b9bc2c918541b7685f87e028d0"),
+		},
+		{
+			cmdChaining: false,
+			data:        utils.HexToBytes("7c0a8508ac66310b6d0d028a"),
+			expCApdu:    "008600000c7c0a8508ac66310b6d0d028a00",
+			expRApdu:    "7c0a86081d24b081d5ded1829000",
+			expData:     utils.HexToBytes("7c0a86081d24b081d5ded182"),
+		},
+	}
+	for _, tc := range testCases {
+		var transceiver MockTransceiver
+
+		transceiver.AddReqRsp(tc.expCApdu, tc.expRApdu)
+
+		nfcSession := NewNfcSession(&transceiver)
+
+		rApduBytes, err := nfcSession.GeneralAuthenticate(tc.cmdChaining, tc.data)
+
+		if err != nil {
+			t.Errorf("unexpected error: %s", err)
+		}
+
+		if !bytes.Equal(rApduBytes, tc.expData) {
+			t.Errorf("rApdu data differs to expected (exp:%x, act:%x)", tc.expData, rApduBytes)
+		}
+	}
+}
+
+func TestGeneralAuthenticateErrors(t *testing.T) {
+	testCases := []struct {
+		transceiver Transceiver
+		cmdChaining bool
+		data        []byte
+	}{
+		{
+			// error: no response
+			transceiver: &StaticTransceiver{nil},
+			cmdChaining: false,
+			data:        utils.HexToBytes("7c0a8508ac66310b6d0d028a"),
+		},
+		{
+			// error: bad rApdu status (6FFF: card dead)
+			transceiver: &StaticTransceiver{utils.HexToBytes("6FFF")},
+			cmdChaining: false,
+			data:        utils.HexToBytes("7c0a8508ac66310b6d0d028a"),
+		},
+	}
+	for _, tc := range testCases {
+		var nfc *NfcSession = NewNfcSession(tc.transceiver)
+
+		_, err := nfc.GeneralAuthenticate(tc.cmdChaining, tc.data)
+
+		if err == nil {
+			t.Errorf("Error expected")
+		}
+	}
+}
+
+func TestMseSetATHappy(t *testing.T) {
+	testCases := []struct {
+		p1       uint8
+		p2       uint8
+		data     []byte
+		expCApdu string
+		expRApdu string
+	}{
+		{
+			p1:       0xc1,
+			p2:       0xa4,
+			data:     utils.HexToBytes("800a04007f00070202040201830101"),
+			expCApdu: "0022c1a40f800a04007f00070202040201830101",
+			expRApdu: "9000",
+		},
+	}
+	for _, tc := range testCases {
+		var transceiver MockTransceiver
+
+		transceiver.AddReqRsp(tc.expCApdu, tc.expRApdu)
+
+		nfcSession := NewNfcSession(&transceiver)
+
+		err := nfcSession.MseSetAT(tc.p1, tc.p2, tc.data)
+
+		if err != nil {
+			t.Errorf("Unexpected error: %s", err)
+		}
+	}
+}
+
+func TestMseSetATErrors(t *testing.T) {
+	testCases := []struct {
+		transceiver Transceiver
+		p1          uint8
+		p2          uint8
+		data        []byte
+	}{
+		{
+			// error: no response
+			transceiver: &StaticTransceiver{nil},
+			p1:          0xc1,
+			p2:          0xa4,
+			data:        utils.HexToBytes("800a04007f00070202040201830101"),
+		},
+		{
+			// error: bad rApdu status (6FFF: card dead)
+			transceiver: &StaticTransceiver{utils.HexToBytes("6FFF")},
+			p1:          0xc1,
+			p2:          0xa4,
+			data:        utils.HexToBytes("800a04007f00070202040201830101"),
+		},
+	}
+	for _, tc := range testCases {
+		nfcSession := NewNfcSession(tc.transceiver)
+
+		err := nfcSession.MseSetAT(tc.p1, tc.p2, tc.data)
+
+		if err == nil {
+			t.Errorf("Error expected")
+		}
+	}
+}
+
+func TestSelectMF(t *testing.T) {
+	testCases := []struct {
+		transceiver Transceiver
+		expError    bool
+	}{
+		{
+			// happy - success
+			transceiver: &StaticTransceiver{utils.HexToBytes("9000")},
+			expError:    false,
+		},
+		{
+			// unhappy - new zealand passport returning 6982
+			// NB SelectMF itself is strict; tolerance for vendor-specific error statuses like
+			// this now lives in reader.go's selectMF step, not here (see TestSelectMF in
+			// reader/reader_test.go for the tolerant, reader-level behaviour)
+			transceiver: &StaticTransceiver{utils.HexToBytes("6982")},
+			expError:    true,
+		},
+		{
+			// unhappy - china passport returning 6A81
+			transceiver: &StaticTransceiver{utils.HexToBytes("6A81")},
+			expError:    true,
+		},
+		{
+			// unhappy - australia passport returning 6A86
+			transceiver: &StaticTransceiver{utils.HexToBytes("6A86")},
+			expError:    true,
+		},
+		{
+			// unhappy - ukraine passport returning 6A87
+			transceiver: &StaticTransceiver{utils.HexToBytes("6A87")},
+			expError:    true,
+		},
+		{
+			// unhappy - empty response
+			transceiver: &StaticTransceiver{nil},
+			expError:    true,
+		},
+		{
+			// unhappy - unrecognised/vendor-specific status
+			transceiver: &StaticTransceiver{utils.HexToBytes("6FFF")},
+			expError:    true,
+		},
+	}
+	for _, tc := range testCases {
+		var nfc *NfcSession = NewNfcSession(tc.transceiver)
+
+		err := nfc.SelectMF()
+
+		if tc.expError != (err != nil) {
+			t.Errorf("Error state differs to expected (Exp:%t) (Act:%t)", tc.expError, (err != nil))
+		}
+	}
+}
+
+func TestSelectMFFallback(t *testing.T) {
+	// 1st attempt (implicit, no data) fails, 2nd attempt (explicit, data=3F00) succeeds
+	var transceiver *MockTransceiver = new(MockTransceiver)
+
+	transceiver.AddReqRsp("00A4000C", "6A86")
+	transceiver.AddReqRsp("00A4000C023F00", "9000")
+
+	var nfc *NfcSession = NewNfcSession(transceiver)
+
+	if err := nfc.SelectMF(); err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+}
+
+func TestSelectMFFallbackBothFail(t *testing.T) {
+	// both 1st (implicit) and 2nd (explicit) attempts fail
+	var transceiver *MockTransceiver = new(MockTransceiver)
+
+	transceiver.AddReqRsp("00A4000C", "6A86")
+	transceiver.AddReqRsp("00A4000C023F00", "6A86")
+
+	var nfc *NfcSession = NewNfcSession(transceiver)
+
+	if err := nfc.SelectMF(); err == nil {
+		t.Errorf("Expected error but got none")
+	}
+}
+
+func TestSelectEF(t *testing.T) {
+	testCases := []struct {
+		fileId      uint16
+		transceiver Transceiver
+		expError    bool
+		expSelected bool
+	}{
+		{
+			// happy - success
+			fileId:      0x0101,
+			transceiver: &StaticTransceiver{utils.HexToBytes("9000")},
+			expError:    false,
+			expSelected: true,
+		},
+		{
+			// happy - malaysia passport returning 6283
+			fileId:      0x0101,
+			transceiver: &StaticTransceiver{utils.HexToBytes("6283")},
+			expError:    false,
+			expSelected: false,
+		},
+		{
+			// happy - file not found
+			fileId:      0x0101,
+			transceiver: &StaticTransceiver{utils.HexToBytes("6A82")},
+			expError:    false,
+			expSelected: false,
+		},
+		{
+			// unhappy - empty response
+			fileId:      0x0101,
+			transceiver: &StaticTransceiver{nil},
+			expError:    true,
+			expSelected: false,
+		},
+		{
+			// unhappy - card dead response
+			fileId:      0x0101,
+			transceiver: &StaticTransceiver{utils.HexToBytes("6FFF")},
+			expError:    true,
+			expSelected: false,
+		},
+	}
+	for _, tc := range testCases {
+		var nfc *NfcSession = NewNfcSession(tc.transceiver)
+
+		selected, err := nfc.SelectEF(tc.fileId)
+
+		if tc.expError != (err != nil) {
+			t.Errorf("Error state differs to expected (Exp:%t) (Act:%t)", tc.expError, (err != nil))
+		}
+
+		if tc.expSelected != selected {
+			t.Errorf("Selected state differs to expected (Exp:%t) (Act:%t)", tc.expSelected, selected)
+		}
+	}
+}
+
+func TestSelectAid(t *testing.T) {
+	testCases := []struct {
+		aid         []byte
+		transceiver Transceiver
+		expError    bool
+		expSelected bool
+	}{
+		{
+			// happy - success
+			aid:         []byte("A0000002471001"),
+			transceiver: &StaticTransceiver{utils.HexToBytes("9000")},
+			expError:    false,
+			expSelected: true,
+		},
+		{
+			// happy - file not found
+			aid:         []byte("A0000002471001"),
+			transceiver: &StaticTransceiver{utils.HexToBytes("6A82")},
+			expError:    false,
+			expSelected: false,
+		},
+		{
+			// unhappy - empty response
+			aid:         []byte("A0000002471001"),
+			transceiver: &StaticTransceiver{nil},
+			expError:    true,
+			expSelected: false,
+		},
+		{
+			// unhappy - card dead response
+			aid:         []byte("A0000002471001"),
+			transceiver: &StaticTransceiver{utils.HexToBytes("6FFF")},
+			expError:    true,
+			expSelected: false,
+		},
+	}
+	for _, tc := range testCases {
+		var nfc *NfcSession = NewNfcSession(tc.transceiver)
+
+		selected, err := nfc.SelectAid(tc.aid)
+
+		if tc.expError != (err != nil) {
+			t.Errorf("Error state differs to expected (Exp:%t) (Act:%t)", tc.expError, (err != nil))
+		}
+
+		if tc.expSelected != selected {
+			t.Errorf("Selected state differs to expected (Exp:%t) (Act:%t)", tc.expSelected, selected)
+		}
+	}
+}
+
+func TestReadFileSuccess(t *testing.T) {
+	var fileId uint16 = 0x0101
+
+	var transceiver *MockTransceiver = new(MockTransceiver)
+	{
+		// add in expected request/response tuples
+		transceiver.AddReqRsp("00A4020C020101", "9000")                       // SELECT FILE
+		transceiver.AddReqRsp("00B0000004", "110F12349000")                   // READ BINARY
+		transceiver.AddReqRsp("00B000040D", "567890ABCDEF112233445566779000") // READ BINARY
+	}
+
+	var expData []byte = utils.HexToBytes("110F1234567890ABCDEF11223344556677")
+
+	var nfc *NfcSession = NewNfcSession(transceiver)
+
+	data, err := nfc.ReadFile(fileId)
+	if err != nil {
+		t.Errorf("unexpected error: %s", err)
+	}
+
+	if !bytes.Equal(data, expData) {
+		t.Errorf("data mismatch (act:%X) (exp:%X)", data, expData)
+	}
+}
+
+func TestReadBinaryFromOffsetNoRspErr(t *testing.T) {
+	var nfc *NfcSession = NewNfcSession(&StaticTransceiver{})
+
+	data, err := nfc.ReadBinaryFromOffset(0, 10)
+	if err == nil {
+		t.Errorf("expected error")
+	}
+
+	if len(data) != 0 {
+		t.Errorf("didn't expect data")
+	}
+}
+
+func TestReadBinaryFromOffsetCardDeadErr(t *testing.T) {
+	var nfc *NfcSession = NewNfcSession(&StaticTransceiver{utils.HexToBytes("6FFF")}) // NB 6FFF = Card Dead
+
+	data, err := nfc.ReadBinaryFromOffset(0, 10)
+	if err == nil {
+		t.Errorf("expected error")
+	}
+
+	if len(data) != 0 {
+		t.Errorf("didn't expect data")
+	}
+}
+
+func TestReadBinaryFromOffsetTooManyBytes(t *testing.T) {
+	/*
+	* expect an error if we get more bytes than we requested
+	 */
+	var nfc *NfcSession = NewNfcSession(&StaticTransceiver{utils.HexToBytes("12345678909000")}) // 5 bytes (x1234567890)
+
+	data, err := nfc.ReadBinaryFromOffset(0, 4) // only 4 bytes requested
+	if err == nil {
+		t.Errorf("expected error (too many bytes)")
+	}
+
+	if len(data) != 0 {
+		t.Errorf("didn't expect data")
+	}
+}
+
+func TestReadFileTlvLengthTooLong(t *testing.T) {
+	/*
+	* expect an error when the TLV file length exceeds the configured maximum (i.e. 65534 > 65535)
+	 */
+	var nfc *NfcSession = NewNfcSession(&StaticTransceiver{utils.HexToBytes("6182FFFF9000")}) // len:65535
+
+	// set to smaller maximum which is less than advertised file length (65534 < 65535)
+	nfc.readFileMaxTlvLength = tlv.TlvLength(65534)
+
+	data, err := nfc.ReadFile(0x0101) // DG1
+	if err == nil {
+		t.Errorf("expected error (TLV file length exceeds maximum) %s", err)
+	}
+
+	if len(data) != 0 {
+		t.Errorf("didn't expect data")
+	}
+}
+
+// simulates an error reading the file header (to determine the file length)
+// - select file (ok)
+// - read binary from offset (0,4) --> error rApdu response (6985 - conditions of use not satisfied)
+func TestReadFileErrorReadingHeader(t *testing.T) {
+	var fileId uint16 = 0x0101
+
+	var transceiver *MockTransceiver = new(MockTransceiver)
+	{
+		// add in expected request/response tuples
+		transceiver.AddReqRsp("00A4020C020101", "9000") // SELECT FILE
+		transceiver.AddReqRsp("00B0000004", "6985")     // READ BINARY
+	}
+
+	var nfc *NfcSession = NewNfcSession(transceiver)
+
+	data, err := nfc.ReadFile(fileId)
+	if err == nil {
+		t.Errorf("expected error")
+	}
+
+	if len(data) != 0 {
+		t.Errorf("didn't expect data")
+	}
+}
+
+// simulates an error caused by an incomplete file header (tag, but no length)
+// - select file (ok)
+// - read binary from offset (0,4) --> ok, but only returns tag (e.g. 0x11)
+func TestReadFileErrorMissingHeaderLength(t *testing.T) {
+	var fileId uint16 = 0x0101
+
+	var transceiver *MockTransceiver = new(MockTransceiver)
+	{
+		// add in expected request/response tuples
+		transceiver.AddReqRsp("00A4020C020101", "9000") // SELECT FILE
+		transceiver.AddReqRsp("00B0000004", "119000")   // READ BINARY
+	}
+
+	var nfc *NfcSession = NewNfcSession(transceiver)
+
+	data, err := nfc.ReadFile(fileId)
+	if err == nil {
+		t.Errorf("expected error")
+	}
+
+	if len(data) != 0 {
+		t.Errorf("didn't expect data")
+	}
+}
+
+func TestReadFileErrorMoreData(t *testing.T) {
+	var fileId uint16 = 0x0101
+
+	var transceiver *MockTransceiver = new(MockTransceiver)
+	{
+		// add in expected request/response tuples
+		transceiver.AddReqRsp("00A4020C020101", "9000")                         // SELECT FILE
+		transceiver.AddReqRsp("00B0000004", "110F12349000")                     // READ BINARY
+		transceiver.AddReqRsp("00B000040D", "567890ABCDEF11223344556677889000") // READ BINARY (1 byte more than expected)
+	}
+
+	var nfc *NfcSession = NewNfcSession(transceiver)
+
+	data, err := nfc.ReadFile(fileId)
+	if err == nil {
+		t.Errorf("expected error")
+	}
+
+	if len(data) != 0 {
+		t.Errorf("didn't expect data")
+	}
+}
+
+// simulates an error caused by a purported success response without any data
+func TestReadFileErrorEmptyResponse(t *testing.T) {
+	var fileId uint16 = 0x0101
+
+	var transceiver *MockTransceiver = new(MockTransceiver)
+	{
+		// add in expected request/response tuples
+		transceiver.AddReqRsp("00A4020C020101", "9000")     // SELECT FILE
+		transceiver.AddReqRsp("00B0000004", "110F12349000") // READ BINARY
+		transceiver.AddReqRsp("00B000040D", "9000")         // READ BINARY (no data, but indicating success)
+	}
+
+	var nfc *NfcSession = NewNfcSession(transceiver)
+
+	data, err := nfc.ReadFile(fileId)
+	if err == nil {
+		t.Errorf("expected error")
+	}
+
+	if len(data) != 0 {
+		t.Errorf("didn't expect data")
+	}
+}
+
+// simulates an error caused by an error whilst reading the data
+func TestReadFileErrorLastFrame(t *testing.T) {
+	var fileId uint16 = 0x0101
+
+	var transceiver *MockTransceiver = new(MockTransceiver)
+	{
+		// add in expected request/response tuples
+		transceiver.AddReqRsp("00A4020C020101", "9000")     // SELECT FILE
+		transceiver.AddReqRsp("00B0000004", "110F12349000") // READ BINARY
+		transceiver.AddReqRsp("00B000040D", "6985")         // READ BINARY (Error)
+	}
+
+	var nfc *NfcSession = NewNfcSession(transceiver)
+
+	data, err := nfc.ReadFile(fileId)
+	if err == nil {
+		t.Errorf("expected error")
+	}
+
+	if len(data) != 0 {
+		t.Errorf("didn't expect data")
+	}
+}
+
+func TestLastApdu(t *testing.T) {
+	var nfc *NfcSession = NewNfcSession(&StaticTransceiver{utils.HexToBytes("9000")})
+
+	if nfc.LastApdu() != nil {
+		t.Fatalf("LastApdu should be nil before any APDU")
+	}
+
+	_, err := nfc.SelectEF(0x0101)
+	if err != nil {
+		t.Fatalf("Unexpected error: %s", err)
+	}
+
+	lastApdu := nfc.LastApdu()
+	if lastApdu == nil {
+		t.Fatalf("LastApdu should not be nil after APDU")
+	}
+
+	expTx := utils.HexToBytes("00A4020C020101")
+	if !bytes.Equal(lastApdu.Tx, expTx) {
+		t.Errorf("LastApdu Tx differs (exp:%x, act:%x)", expTx, lastApdu.Tx)
+	}
+
+	expRx := utils.HexToBytes("9000")
+	if !bytes.Equal(lastApdu.Rx, expRx) {
+		t.Errorf("LastApdu Rx differs (exp:%x, act:%x)", expRx, lastApdu.Rx)
+	}
+
+	if lastApdu.Child != nil {
+		t.Errorf("LastApdu Child should be nil without SM")
+	}
+}
+
+func TestLastApduWithSM(t *testing.T) {
+	var transceiver *MockTransceiver = new(MockTransceiver)
+	transceiver.AddReqRsp("0CA4020C158709016375432908C044F68E08BF8B92D635FF24F800", "990290008E08FA855A5D4C50A8ED9000")
+
+	nfc := NewNfcSession(transceiver)
+
+	sm, err := NewSecureMessaging(cryptoutils.TDES, utils.HexToBytes("979EC13B1CBFE9DCD01AB0FED307EAE5"), utils.HexToBytes("F1CB1F1FB5ADF208806B89DC579DC1F8"))
+	if err != nil {
+		t.Fatalf("Unexpected error: %s", err)
+	}
+	nfc.SetSecureMessaging(sm)
+	err = nfc.SM().SetSSC(utils.HexToBytes("887022120C06C226"))
+	if err != nil {
+		t.Fatalf("Unexpected error: %s", err)
+	}
+
+	_, err = nfc.SelectEF(0x011e)
+	if err != nil {
+		t.Fatalf("Unexpected error: %s", err)
+	}
+
+	lastApdu := nfc.LastApdu()
+	if lastApdu == nil {
+		t.Fatalf("LastApdu should not be nil")
+	}
+
+	// parent should have plaintext APDU
+	expPlaintextTx := utils.HexToBytes("00A4020C02011E")
+	if !bytes.Equal(lastApdu.Tx, expPlaintextTx) {
+		t.Errorf("LastApdu Tx (plaintext) differs (exp:%x, act:%x)", expPlaintextTx, lastApdu.Tx)
+	}
+
+	expPlaintextRx := utils.HexToBytes("9000")
+	if !bytes.Equal(lastApdu.Rx, expPlaintextRx) {
+		t.Errorf("LastApdu Rx (plaintext) differs (exp:%x, act:%x)", expPlaintextRx, lastApdu.Rx)
+	}
+
+	// child should have encrypted (SM) APDU
+	if lastApdu.Child == nil {
+		t.Fatalf("LastApdu Child should not be nil with SM")
+	}
+
+	expEncTx := utils.HexToBytes("0CA4020C158709016375432908C044F68E08BF8B92D635FF24F800")
+	if !bytes.Equal(lastApdu.Child.Tx, expEncTx) {
+		t.Errorf("LastApdu Child Tx (encrypted) differs (exp:%x, act:%x)", expEncTx, lastApdu.Child.Tx)
+	}
+
+	expEncRx := utils.HexToBytes("990290008E08FA855A5D4C50A8ED9000")
+	if !bytes.Equal(lastApdu.Child.Rx, expEncRx) {
+		t.Errorf("LastApdu Child Rx (encrypted) differs (exp:%x, act:%x)", expEncRx, lastApdu.Child.Rx)
+	}
+}
+
+// MockTransceiverHugeLength simulates evil chip sending TLV with gigantic length
+type MockTransceiverTooManyChunks struct {
+	chunkCnt int
+}
+
+func (t *MockTransceiverTooManyChunks) Transceive(cla, ins, p1, p2 int, data []byte, le int, rapdu []byte) []byte {
+	if ins == int(INS_SELECT) {
+		// SELECT FILE - return success
+		return []byte{0x90, 0x00}
+	} else if ins == int(INS_READ_BINARY) {
+		offset := p1*256 + p2
+
+		if offset == 0 {
+			// Tag: 0x61 (DG1)
+			// Length: 0x82 0xFF FF
+			return append([]byte{
+				0x61,       // Tag
+				0x82,       // 2 byte length
+				0xFF, 0xFF, // Length = 65535
+			}, []byte{0x90, 0x00}...)
+		} else {
+			// Subsequent reads - just return 1 byte to keep it going
+			t.chunkCnt++
+			return []byte{0x00, 0x90, 0x00}
+		}
+	}
+
+	panic("unexpected APDU")
+}
+
+func TestReadFileTooManyChunksErr(t *testing.T) {
+	// expect error due to too many chunks during ReadFile
+	mockTrans := &MockTransceiverTooManyChunks{}
+	nfc := NewNfcSession(mockTrans)
+
+	nfc.readFileMaxChunks = 100
+
+	_, err := nfc.ReadFile(0x0101) // DG1
+
+	if err == nil {
+		t.Errorf("Expected error")
+	}
+
+	if mockTrans.chunkCnt != 100 {
+		t.Errorf("Expected 100 chunks before error (actual:%1d)", mockTrans.chunkCnt)
+	}
+}
+
+// Some chips (e.g. French ID cards) reject an extended Le on GENERAL AUTHENTICATE with
+// 6700 and abort the protocol in progress, so GENERAL AUTHENTICATE must NOT resend the
+// command itself: it returns ErrExtendedLeRejected (for the caller to restart, e.g. PACE
+// from MSE:Set AT) and switches the session to a short Le for later auth commands.
+func TestGeneralAuthenticateExtendedLeRejectedSwitchesToShortLe(t *testing.T) {
+	data := utils.HexToBytes("7C00")
+	extended := NewCApdu(0x10, INS_GENERAL_AUTHENTICATE, 0x00, 0x00, data, 65536).Encode()
+	short := NewCApdu(0x10, INS_GENERAL_AUTHENTICATE, 0x00, 0x00, data, authShortLe).Encode()
+
+	transceiver := new(MockTransceiver)
+	transceiver.AddReqRsp(utils.BytesToHex(extended), "6700")
+	transceiver.AddReqRsp(utils.BytesToHex(short), "7C0A800801020304050607089000")
+
+	nfc := NewNfcSession(transceiver)
+	nfc.SetMaxLe(65536)
+
+	if _, err := nfc.GeneralAuthenticate(true, data); !errors.Is(err, ErrExtendedLeRejected) {
+		t.Fatalf("expected ErrExtendedLeRejected, got: %v", err)
+	}
+	if n := len(nfc.ApduLog().Entries); n != 1 {
+		t.Fatalf("expected the rejected command not to be resent (1 APDU), got %d", n)
+	}
+
+	// the next auth command goes straight to the short Le
+	out, err := nfc.GeneralAuthenticate(true, data)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+	if !bytes.Equal(out, utils.HexToBytes("7C0A80080102030405060708")) {
+		t.Errorf("unexpected response: %x", out)
+	}
+	entries := nfc.ApduLog().Entries
+	if len(entries) != 2 || !bytes.Equal(entries[1].Tx, short) {
+		t.Errorf("expected 2nd call to use short Le directly, sent: %x", entries[len(entries)-1].Tx)
+	}
+	if nfc.maxLe != 65536 {
+		t.Errorf("maxLe should be left unchanged for READ BINARY, got %d", nfc.maxLe)
+	}
+}
+
+// With a short Le already in use there is nothing to fall back to, so 6700 is an error
+// (and only one APDU is sent).
+func TestGeneralAuthenticateWrongLengthWithShortLeIsError(t *testing.T) {
+	transceiver := new(MockTransceiver)
+	transceiver.AddReqRsp(utils.BytesToHex(NewCApdu(0x00, INS_GENERAL_AUTHENTICATE, 0x00, 0x00, utils.HexToBytes("7C00"), 256).Encode()), "6700")
+
+	nfc := NewNfcSession(transceiver)
+
+	if _, err := nfc.GeneralAuthenticate(false, utils.HexToBytes("7C00")); err == nil {
+		t.Errorf("expected error")
+	}
+	if n := len(nfc.ApduLog().Entries); n != 1 {
+		t.Errorf("expected 1 APDU, got %d", n)
+	}
+}
+
+// Only 6700 triggers the short-Le retry - other errors fail immediately.
+func TestGeneralAuthenticateOtherErrorNoRetry(t *testing.T) {
+	transceiver := new(MockTransceiver)
+	transceiver.AddReqRsp(utils.BytesToHex(NewCApdu(0x00, INS_GENERAL_AUTHENTICATE, 0x00, 0x00, utils.HexToBytes("7C00"), 65536).Encode()), "6982")
+
+	nfc := NewNfcSession(transceiver)
+	nfc.SetMaxLe(65536)
+
+	if _, err := nfc.GeneralAuthenticate(false, utils.HexToBytes("7C00")); err == nil {
+		t.Errorf("expected error")
+	}
+	if n := len(nfc.ApduLog().Entries); n != 1 {
+		t.Errorf("expected 1 APDU, got %d", n)
+	}
+}
+
+func TestInternalAuthenticateRetriesWithShortLeOnWrongLength(t *testing.T) {
+	rndIfd := utils.HexToBytes("0102030405060708")
+
+	transceiver := new(MockTransceiver)
+	transceiver.AddReqRsp(utils.BytesToHex(NewCApdu(0x00, INS_INTERNAL_AUTHENTICATE, 0x00, 0x00, rndIfd, 65536).Encode()), "6700")
+	transceiver.AddReqRsp(utils.BytesToHex(NewCApdu(0x00, INS_INTERNAL_AUTHENTICATE, 0x00, 0x00, rndIfd, authShortLe).Encode()), "0123456789ABCDEF9000")
+
+	nfc := NewNfcSession(transceiver)
+	nfc.SetMaxLe(65536)
+
+	out, err := nfc.InternalAuthenticate(rndIfd)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+	if !bytes.Equal(out, utils.HexToBytes("0123456789ABCDEF")) {
+		t.Errorf("unexpected response: %x", out)
+	}
+}

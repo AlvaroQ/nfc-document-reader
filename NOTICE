@@ -1,0 +1,9 @@
+nfc-document-reader
+Copyright 2026 Alvaro Quintana
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party components and their licences are listed per artifact in
+THIRD_PARTY_NOTICES.md. The optional artifact `nfc-document-reader-jmrtd`
+depends on JMRTD and SCUBA, which are licensed under the GNU Lesser General
+Public License; the other artifacts do not depend on it.

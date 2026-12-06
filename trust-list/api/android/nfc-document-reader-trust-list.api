@@ -1,0 +1,51 @@
+public final class io/github/alvaroq/nfcdocumentreader/trustlist/BouncyCastleMasterListVerifier : io/github/alvaroq/nfcdocumentreader/MasterListVerifier {
+	public fun <init> ()V
+	public fun verify ([BLjava/util/List;J)Ljava/util/List;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/trustlist/MasterListSource {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+	public final fun getIssuerCertificates ()Ljava/util/List;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/trustlist/TrustListFailure : java/lang/Enum {
+	public static final field DOWNLOAD_FAILED Lio/github/alvaroq/nfcdocumentreader/trustlist/TrustListFailure;
+	public static final field NOT_VERIFIED Lio/github/alvaroq/nfcdocumentreader/trustlist/TrustListFailure;
+	public static final field STORAGE_FAILED Lio/github/alvaroq/nfcdocumentreader/trustlist/TrustListFailure;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/trustlist/TrustListFailure;
+	public static fun values ()[Lio/github/alvaroq/nfcdocumentreader/trustlist/TrustListFailure;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/trustlist/TrustListLoader {
+	public static final field Companion Lio/github/alvaroq/nfcdocumentreader/trustlist/TrustListLoader$Companion;
+	public static final field MAX_DOWNLOAD_BYTES I
+	public final fun load (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/trustlist/TrustListLoader$Companion {
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/trustlist/TrustListLoaderKt {
+	public static final fun TrustListLoader-Wn2Vu4Y (Lio/github/alvaroq/nfcdocumentreader/trustlist/MasterListSource;Lio/github/alvaroq/nfcdocumentreader/MasterListVerifier;Ljava/lang/String;J)Lio/github/alvaroq/nfcdocumentreader/trustlist/TrustListLoader;
+	public static synthetic fun TrustListLoader-Wn2Vu4Y$default (Lio/github/alvaroq/nfcdocumentreader/trustlist/MasterListSource;Lio/github/alvaroq/nfcdocumentreader/MasterListVerifier;Ljava/lang/String;JILjava/lang/Object;)Lio/github/alvaroq/nfcdocumentreader/trustlist/TrustListLoader;
+}
+
+public abstract class io/github/alvaroq/nfcdocumentreader/trustlist/TrustListResult {
+	public final fun trustAnchorsOrNone ()Lio/github/alvaroq/nfcdocumentreader/TrustAnchors;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/trustlist/TrustListResult$Available : io/github/alvaroq/nfcdocumentreader/trustlist/TrustListResult {
+	public final fun getFetchedAtEpochSeconds ()J
+	public final fun getRefreshFailure ()Lio/github/alvaroq/nfcdocumentreader/trustlist/TrustListFailure;
+	public final fun getRefreshed ()Z
+	public final fun getTrustAnchors ()Lio/github/alvaroq/nfcdocumentreader/TrustAnchors$Certificates;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/trustlist/TrustListResult$Unavailable : io/github/alvaroq/nfcdocumentreader/trustlist/TrustListResult {
+	public final fun getReason ()Lio/github/alvaroq/nfcdocumentreader/trustlist/TrustListFailure;
+}
+

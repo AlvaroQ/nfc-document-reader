@@ -1,0 +1,99 @@
+public final class io/github/alvaroq/nfcdocumentreader/testchip/ChipBehaviour {
+	public fun <init> ()V
+	public final fun getCloneChipAuthentication ()Z
+	public final fun getHiddenFiles ()Ljava/util/Set;
+	public final fun getPaceSetupStatus ()Ljava/lang/Integer;
+	public final fun getRefuseExtendedLength ()Z
+	public final fun getRemoveAfterCommands ()Ljava/lang/Integer;
+	public final fun getWrongActiveAuthenticationSignature ()Z
+	public final fun getWrongKeyStatus ()I
+	public final fun getWrongPasswordStatus ()I
+	public final fun setCloneChipAuthentication (Z)V
+	public final fun setHiddenFiles (Ljava/util/Set;)V
+	public final fun setPaceSetupStatus (Ljava/lang/Integer;)V
+	public final fun setRefuseExtendedLength (Z)V
+	public final fun setRemoveAfterCommands (Ljava/lang/Integer;)V
+	public final fun setWrongActiveAuthenticationSignature (Z)V
+	public final fun setWrongKeyStatus (I)V
+	public final fun setWrongPasswordStatus (I)V
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/testchip/ChipRemovedException : java/lang/RuntimeException {
+	public fun <init> ()V
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/testchip/ChipServer : java/lang/AutoCloseable {
+	public fun <init> (Lio/github/alvaroq/nfcdocumentreader/testchip/SimulatedChip;)V
+	public fun close ()V
+	public final fun getPort ()I
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/testchip/Curve : java/lang/Enum {
+	public static final field BRAINPOOL_P256R1 Lio/github/alvaroq/nfcdocumentreader/testchip/Curve;
+	public static final field SECP256R1 Lio/github/alvaroq/nfcdocumentreader/testchip/Curve;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/alvaroq/nfcdocumentreader/testchip/Curve;
+	public static fun values ()[Lio/github/alvaroq/nfcdocumentreader/testchip/Curve;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/testchip/FileId {
+	public static final field CARD_ACCESS I
+	public static final field COM I
+	public static final field DG1 I
+	public static final field DG14 I
+	public static final field DG15 I
+	public static final field DG2 I
+	public static final field INSTANCE Lio/github/alvaroq/nfcdocumentreader/testchip/FileId;
+	public static final field SOD I
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/testchip/SimulatedChip {
+	public fun <init> (Lio/github/alvaroq/nfcdocumentreader/testchip/TestDocument;Lio/github/alvaroq/nfcdocumentreader/testchip/ChipBehaviour;)V
+	public synthetic fun <init> (Lio/github/alvaroq/nfcdocumentreader/testchip/TestDocument;Lio/github/alvaroq/nfcdocumentreader/testchip/ChipBehaviour;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getExtendedReads ()I
+	public final fun getInstructions ()Ljava/util/List;
+	public final fun getSelectedFiles ()Ljava/util/List;
+	public final fun transmit ([B)[B
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/testchip/TestDocument {
+	public final fun file (I)[B
+	public final fun getAuthorityCertificate ()[B
+	public final fun getCardAccessNumber ()Ljava/lang/String;
+	public final fun getDateOfBirth ()Ljava/lang/String;
+	public final fun getDateOfExpiry ()Ljava/lang/String;
+	public final fun getDocumentNumber ()Ljava/lang/String;
+	public final fun replaceFile (I[B)V
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/testchip/TestDocument$Builder {
+	public fun <init> ()V
+	public final fun build ()Lio/github/alvaroq/nfcdocumentreader/testchip/TestDocument;
+	public final fun getActiveAuthentication ()Z
+	public final fun getCardAccessNumber ()Ljava/lang/String;
+	public final fun getChipAuthentication ()Lio/github/alvaroq/nfcdocumentreader/testchip/Curve;
+	public final fun getChipAuthenticationTripleDes ()Z
+	public final fun getDateOfBirth ()Ljava/lang/String;
+	public final fun getDateOfExpiry ()Ljava/lang/String;
+	public final fun getDocumentNumber ()Ljava/lang/String;
+	public final fun getFaceImage ()[B
+	public final fun getFaceInNewerContainer ()Z
+	public final fun getMrz ()Ljava/lang/String;
+	public final fun getPace ()Lio/github/alvaroq/nfcdocumentreader/testchip/Curve;
+	public final fun getSignedWithAnotherKey ()Z
+	public final fun getSignerCertificateExpired ()Z
+	public final fun setActiveAuthentication (Z)V
+	public final fun setCardAccessNumber (Ljava/lang/String;)V
+	public final fun setChipAuthentication (Lio/github/alvaroq/nfcdocumentreader/testchip/Curve;)V
+	public final fun setChipAuthenticationTripleDes (Z)V
+	public final fun setDateOfBirth (Ljava/lang/String;)V
+	public final fun setDateOfExpiry (Ljava/lang/String;)V
+	public final fun setDocumentNumber (Ljava/lang/String;)V
+	public final fun setFaceImage ([B)V
+	public final fun setFaceInNewerContainer (Z)V
+	public final fun setMrz (Ljava/lang/String;)V
+	public final fun setPace (Lio/github/alvaroq/nfcdocumentreader/testchip/Curve;)V
+	public final fun setSignedWithAnotherKey (Z)V
+	public final fun setSignerCertificateExpired (Z)V
+}
+

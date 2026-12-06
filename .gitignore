@@ -1,0 +1,28 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+# Scratch area: upstream checkouts and build outputs, never part of the library.
+.work/
+# Local state of Xcode and of the Swift package tools.
+xcuserdata/
+*.xcuserstate
+.swiftpm/
+.build/
+DerivedData/
+# The signing team of whoever builds the iOS app (see app/ios/Signing.xcconfig).
+Local.xcconfig
+# Local state of development tools.
+.atl/
+.claude/
+# Internal working documents: never part of the public repository.
+odd/
+review/
+audit/
+# Design proposals for the app: internal, never part of the public repository.
+design/
+# Keep the documentation even when a global ignore file excludes docs/.
+!docs/

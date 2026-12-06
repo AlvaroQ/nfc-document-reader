@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>NFC Document Reader: design, checks and test status</title>
+<meta name="description" content="Detail page of NFC Document Reader, a Kotlin Multiplatform library that reads the chip of passports and identity cards over NFC on Android and iOS and reports four separate verification checks: what it is, how a read works, modules, requirements, licences, what has been tested, and why it has two engines.">
+<style>
+:root {
+  --bg: #ffffff;
+  --fg: #1b1f24;
+  --muted: #4a5360;
+  --rule: #d0d7de;
+  --panel: #f4f6f8;
+  --accent: #0b5cad;
+  --accent-fg: #ffffff;
+  --ok: #1a6b36;
+  --warn: #8a4b00;
+  --code-bg: #eef1f4;
+  --svg-box: #f4f6f8;
+  --svg-stroke: #5b6675;
+  --svg-accent: #0b5cad;
+  --svg-stop: #8a4b00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12161b;
+    --fg: #e6e9ed;
+    --muted: #a9b2bd;
+    --rule: #323a44;
+    --panel: #1b2128;
+    --accent: #6cb2f5;
+    --accent-fg: #0b1117;
+    --ok: #62c283;
+    --warn: #e0a24d;
+    --code-bg: #1f262e;
+    --svg-box: #1b2128;
+    --svg-stroke: #8d98a6;
+    --svg-accent: #6cb2f5;
+    --svg-stop: #e0a24d;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 1rem; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 1rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.page { max-width: 60rem; margin: 0 auto; padding: 0 1.25rem 4rem; }
+header { padding: 2.5rem 0 1.25rem; border-bottom: 1px solid var(--rule); }
+header h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .5rem; }
+header p { margin: .25rem 0; color: var(--muted); max-width: 46rem; }
+nav { padding: .9rem 0; border-bottom: 1px solid var(--rule); }
+nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem .9rem; }
+nav a { text-decoration: none; }
+nav a:hover, nav a:focus { text-decoration: underline; }
+a { color: var(--accent); }
+a:focus-visible, .scroll:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+main { padding-top: .5rem; }
+section { padding: 1.5rem 0 .5rem; border-bottom: 1px solid var(--rule); }
+section:last-of-type { border-bottom: 0; }
+h2 { font-size: 1.4rem; line-height: 1.25; margin: 0 0 .75rem; }
+h3 { font-size: 1.1rem; margin: 1.5rem 0 .5rem; }
+p, ul, ol { max-width: 46rem; }
+code { font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--code-bg); padding: .08em .3em; border-radius: 3px; overflow-wrap: anywhere; }
+.scroll { overflow-x: auto; margin: 1rem 0; border: 1px solid var(--rule); border-radius: 4px; }
+table { border-collapse: collapse; width: 100%; min-width: 34rem; font-size: .93rem; }
+caption { text-align: left; padding: .6rem .75rem; font-weight: 600; background: var(--panel); border-bottom: 1px solid var(--rule); }
+th, td { text-align: left; vertical-align: top; padding: .5rem .75rem; border-bottom: 1px solid var(--rule); }
+thead th { background: var(--panel); }
+tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+tbody th { font-weight: 600; }
+.note { background: var(--panel); border-left: 4px solid var(--accent); padding: .6rem .9rem; margin: 1rem 0; max-width: 46rem; }
+.note p { margin: .3rem 0; }
+.caution { border-left-color: var(--warn); }
+figure { margin: 1.25rem 0; }
+figure svg { display: block; width: 100%; max-width: 40rem; height: auto; margin: 0 auto; }
+figcaption { color: var(--muted); font-size: .92rem; margin-top: .5rem; max-width: 46rem; }
+svg .box { fill: var(--svg-box); stroke: var(--svg-stroke); stroke-width: 1.5; }
+svg .box.main { stroke: var(--svg-accent); stroke-width: 2; }
+svg .box.stop { stroke: var(--svg-stop); stroke-width: 2; }
+svg .arrow { stroke: var(--svg-stroke); stroke-width: 1.5; fill: none; }
+svg .head { fill: var(--svg-stroke); }
+svg text { fill: var(--fg); font: 13px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+svg text.sub { fill: var(--muted); font-size: 11.5px; }
+svg text.tag { fill: var(--svg-stop); font-size: 11.5px; }
+details { margin: 1rem 0; max-width: 46rem; }
+summary { cursor: pointer; font-weight: 600; }
+.pill { white-space: nowrap; }
+footer { border-top: 1px solid var(--rule); padding-top: 1rem; color: var(--muted); font-size: .9rem; }
+@media (max-width: 40rem) {
+  header h1 { font-size: 1.5rem; }
+  .page { padding: 0 1rem 3rem; }
+}
+@media print {
+  :root { --bg: #fff; --fg: #000; --muted: #333; --rule: #999; --panel: #fff; --accent: #000; --code-bg: #fff; --svg-box: #fff; --svg-stroke: #000; --svg-accent: #000; --svg-stop: #000; }
+  nav { display: none; }
+  .scroll { overflow: visible; border-color: #999; }
+  table { min-width: 0; font-size: 9.5pt; }
+  a { text-decoration: underline; }
+  section, figure, tr { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <h1>NFC Document Reader</h1>
+  <p>A Kotlin Multiplatform library that reads the chip of a passport or identity card over NFC on Android and iOS, and reports separately what it could verify about the document.</p>
+  <p>Version 0.1.0, pre-release. Nothing is published yet: the library is consumed from its repository. Source: <a href="https://github.com/alvaroq/nfc-document-reader">github.com/alvaroq/nfc-document-reader</a> (planned location).</p>
+</header>
+
+<nav aria-label="On this page">
+  <ul>
+    <li><a href="#what">What it is</a></li>
+    <li><a href="#flow">How a read works</a></li>
+    <li><a href="#architecture">Modules</a></li>
+    <li><a href="#requirements">Requirements</a></li>
+    <li><a href="#licences">Licences</a></li>
+    <li><a href="#coverage">Tested and not tested</a></li>
+    <li><a href="#result">What a read returns</a></li>
+    <li><a href="#engines">Two engines</a></li>
+    <li><a href="#size">Size and performance</a></li>
+    <li><a href="#limits">Known limits</a></li>
+  </ul>
+</nav>
+
+<main>
+
+<section id="what" aria-labelledby="what-h">
+  <h2 id="what-h">1. What it is and for whom</h2>
+  <p>The library opens the chip of an ICAO 9303 travel document from an Android or iOS app, with the same Kotlin interface on both. It returns the data of the machine readable zone (MRZ), the face image, the raw files it read, and a verification report with four independent results.</p>
+  <p>It is for developers of apps that need to check an identity document on the phone itself, without sending the document data to an outside service: customer onboarding, notarial work, access control.</p>
+  <p>It does not decide whether a document is acceptable: it reports what was checked and the application decides. It does not compare the face image with a person, does not read national eID applications (signature, PIN), does not scan the MRZ with a camera (it parses MRZ text that you obtain from any text recognition), writes no logs and stores nothing.</p>
+  <p>It ships no certificates. The application supplies the trust anchors it relies on, as files or through an optional artifact that fetches and verifies a signed list on the device.</p>
+  <p>Passports issued by Spain since November 2025 are not covered: for them the issuer check reports &ldquo;not available&rdquo;.</p>
+</section>
+
+<section id="flow" aria-labelledby="flow-h">
+  <h2 id="flow-h">2. How a read works</h2>
+
+  <figure id="flow-figure">
+    <svg role="img" aria-labelledby="flow-title flow-desc" viewBox="0 0 640 760" xmlns="http://www.w3.org/2000/svg">
+      <title id="flow-title">Flow of one read</title>
+      <desc id="flow-desc">Seven steps from top to bottom. The application gets the access key and creates an attempt. The holder presents the document. Access runs PACE, and BAC when PACE fails without rejecting the key; a rejected key ends the read with no automatic retry. The engine reads the security object and the requested data groups. The engine runs the chip authenticity mechanisms and the three document checks. The application receives a success with the result and four checks, or a failure with a typed error.</desc>
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" class="head"/>
+        </marker>
+      </defs>
+
+      <rect class="box" x="120" y="10" width="400" height="58" rx="6"/>
+      <text x="320" y="34" text-anchor="middle">1. The app gets the access key</text>
+      <text class="sub" x="320" y="53" text-anchor="middle">MRZ data (number, birth date, expiry date) or the six-digit CAN</text>
+      <path class="arrow" d="M320 68 V96" marker-end="url(#ah)"/>
+
+      <rect class="box" x="120" y="98" width="400" height="58" rx="6"/>
+      <text x="320" y="122" text-anchor="middle">2. The app creates an attempt</text>
+      <text class="sub" x="320" y="141" text-anchor="middle">reader.newAttempt(credential, options): one attempt is one read</text>
+      <path class="arrow" d="M320 156 V184" marker-end="url(#ah)"/>
+
+      <rect class="box" x="120" y="186" width="400" height="58" rx="6"/>
+      <text x="320" y="210" text-anchor="middle">3. The holder presents the document</text>
+      <text class="sub" x="320" y="229" text-anchor="middle">on iOS the system NFC sheet appears</text>
+      <path class="arrow" d="M320 244 V272" marker-end="url(#ah)"/>
+
+      <rect class="box main" x="120" y="274" width="400" height="74" rx="6"/>
+      <text x="320" y="298" text-anchor="middle">4. Access: PACE</text>
+      <text class="sub" x="320" y="317" text-anchor="middle">BAC only if PACE failed without rejecting the key,</text>
+      <text class="sub" x="320" y="333" text-anchor="middle">or if the chip offers no PACE</text>
+      <path class="arrow" d="M320 348 V392" marker-end="url(#ah)"/>
+      <path class="arrow" d="M520 311 H560 V404" marker-end="url(#ah)"/>
+      <text class="tag" x="566" y="340">key rejected</text>
+
+      <rect class="box stop" x="470" y="406" width="150" height="58" rx="6"/>
+      <text x="545" y="430" text-anchor="middle">Read ends</text>
+      <text class="sub" x="545" y="449" text-anchor="middle">no automatic retry</text>
+
+      <rect class="box main" x="20" y="394" width="400" height="74" rx="6"/>
+      <text x="220" y="418" text-anchor="middle">5. Reading</text>
+      <text class="sub" x="220" y="437" text-anchor="middle">EF.SOD (signed security object), then only the data</text>
+      <text class="sub" x="220" y="453" text-anchor="middle">groups asked for, plus the two key files DG14 and DG15</text>
+      <path class="arrow" d="M220 468 V500" marker-end="url(#ah)"/>
+
+      <rect class="box main" x="20" y="502" width="400" height="106" rx="6"/>
+      <text x="220" y="526" text-anchor="middle">6. Checks (order differs per engine)</text>
+      <text class="sub" x="220" y="546" text-anchor="middle">dataGroupHashes: what was read matches what was signed</text>
+      <text class="sub" x="220" y="562" text-anchor="middle">sodSignature: signed by the certificate the document carries</text>
+      <text class="sub" x="220" y="578" text-anchor="middle">trustChain: that certificate was issued by your anchor</text>
+      <text class="sub" x="220" y="594" text-anchor="middle">chipAuthenticity: the chip proves it holds a private key</text>
+      <path class="arrow" d="M220 608 V640" marker-end="url(#ah)"/>
+
+      <rect class="box" x="20" y="642" width="400" height="74" rx="6"/>
+      <text x="220" y="666" text-anchor="middle">7. The app receives the outcome</text>
+      <text class="sub" x="220" y="685" text-anchor="middle">ReadOutcome.Success: data, photo, four checks</text>
+      <text class="sub" x="220" y="701" text-anchor="middle">ReadOutcome.Failure: a typed ReadError, never an exception</text>
+    </svg>
+    <figcaption>Figure 1. The flow of one read. The text of the same flow follows as a numbered list.</figcaption>
+  </figure>
+
+  <ol>
+    <li>The application gets the access key from the document itself: the three MRZ fields (document number, date of birth, date of expiry) or the six-digit card access number (CAN).</li>
+    <li>It creates an attempt with <code>reader.newAttempt(credential, options)</code>. An attempt is one read and is not reused.</li>
+    <li>The holder presents the document to the phone. On iOS the system NFC sheet appears.</li>
+    <li><strong>Access.</strong> An encrypted channel is opened with PACE. If PACE fails for a reason other than a rejected key, BAC is tried; a chip that offers no PACE is opened with BAC. A rejected key ends the read, and the library does not present it again unless the application asks for retries.</li>
+    <li><strong>Reading.</strong> The signed security object (EF.SOD) is read, then the data groups the application asked for (DG1 and DG2 by default; DG11 and DG12 on request) and the two files that hold the keys of the chip, DG14 and DG15. No other data group crosses the radio.</li>
+    <li><strong>Checks.</strong> The four checks of <a href="#result">section 7</a> are computed.</li>
+    <li>The application receives <code>ReadOutcome.Success</code> with the result, or <code>ReadOutcome.Failure</code> with a typed error. <code>run</code> does not throw for a failed read.</li>
+  </ol>
+
+  <h3 id="flow-order">Order of the steps in each engine</h3>
+  <p>The two engines reach the same four results in a different order. This is how each one runs today.</p>
+  <div class="scroll" role="region" aria-label="Order of steps per engine" tabindex="0">
+    <table>
+      <caption>Order of steps per engine</caption>
+      <thead><tr><th scope="col">Engine</th><th scope="col">Order</th></tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row">JMRTD<br><span class="pill">(<code>JmrtdEngine.kt</code>)</span></th>
+          <td>Access (PACE, or BAC). EF.SOD. DG14 and DG15 when the signed object lists them. DG1, then DG11 and DG12 if asked for and listed, then DG2. The three document checks (hashes, signature, trust chain). Active Authentication when DG15 is present (it runs first, because a failed Chip Authentication can leave the channel unusable). Chip Authentication when DG14 is present. Nothing is read after Chip Authentication.</td>
+        </tr>
+        <tr>
+          <th scope="row">gmrtd<br><span class="pill">(Go, <code>reader.go</code>)</span></th>
+          <td>EF.CardAccess. PACE. BAC when needed. EF.DIR, EF.SOD, EF.COM. The data groups, in the order the signed object lists them, limited to those asked for plus DG14 and DG15. Active Authentication when DG15 is present. Chip Authentication, unless Active Authentication already passed. Then the three document checks.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>In both engines the data groups are read under the keys of PACE or BAC. Chip Authentication never protects a read: its keys are used for one command, sent after the key agreement, whose answer only verifies under the new keys. That answer is the proof; without it <code>chipAuthenticity</code> is <code>FAILED</code>.</p>
+</section>
+
+<section id="architecture" aria-labelledby="architecture-h">
+  <h2 id="architecture-h">3. Architecture and modules</h2>
+  <p>The core defines the public interface, the models, the MRZ parser and the common rules, and contains no engine. An application adds one engine artifact and constructs its reader (<code>GmrtdDocumentReader</code> or <code>JmrtdDocumentReader</code>). The library never picks an engine for you.</p>
+  <div class="scroll" role="region" aria-label="Modules and artifacts" tabindex="0">
+    <table>
+      <caption>Modules and artifacts (group <code>io.github.alvaroq</code>, version 0.1.0)</caption>
+      <thead><tr><th scope="col">Folder</th><th scope="col">Artifact</th><th scope="col">Platforms</th><th scope="col">What it holds</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>core</code></th><td><code>nfc-document-reader-core</code></td><td>Android, iOS, JVM</td><td>Public interface, models, MRZ parser, common rules. No engine.</td></tr>
+        <tr><th scope="row"><code>engine-gmrtd</code></th><td><code>nfc-document-reader-gmrtd</code></td><td>Android, iOS</td><td>Engine in Go (a cut-down, patched copy of gmrtd 1.10.0) behind an own facade, built with gomobile. The Go binaries are kept in the repository with checksums.</td></tr>
+        <tr><th scope="row"><code>engine-jmrtd</code></th><td><code>nfc-document-reader-jmrtd</code></td><td>Android</td><td>Engine on JMRTD (Java).</td></tr>
+        <tr><th scope="row"><code>photo</code></th><td><code>nfc-document-reader-photo</code></td><td>Android</td><td>Optional. Decodes the face image (JPEG and JPEG 2000) into a <code>Bitmap</code>, with a pixel limit.</td></tr>
+        <tr><th scope="row"><code>trust-list</code></th><td><code>nfc-document-reader-trust-list</code></td><td>Android, iOS</td><td>Optional. Downloads a signed list you name, verifies it, keeps it on the device and gives its certificates as trust anchors. The only artifact that makes a network request.</td></tr>
+        <tr><th scope="row"><code>test-chip</code></th><td><code>nfc-document-reader-testchip</code></td><td>JVM</td><td>Published for tests: a simulated chip with real cryptography, synthetic documents and hostile behaviours.</td></tr>
+        <tr><th scope="row"><code>tools/trust-list-cli</code></th><td><code>nfc-document-reader-trust-list-cli</code></td><td>JVM</td><td>Command-line tool that verifies a signed list and writes its certificates as DER files. A build tool in the Gradle build.</td></tr>
+        <tr><th scope="row"><code>swift</code>, <code>Package.swift</code></th><td>Swift package <code>NfcDocumentReader</code></td><td>iOS 16+</td><td>XCFramework with the Kotlin library and the gmrtd engine, and a small Swift layer (<code>NfcDocumentReaderSwift</code>) with <code>async</code> calls.</td></tr>
+        <tr><th scope="row"><code>app</code></th><td>none (not published)</td><td>Android, iOS</td><td>The consumer app: one Compose Multiplatform screen for both platforms, built on the library modules of the same build. It shows what a read returned.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The Swift layer exposes the gmrtd engine only, because it is the only engine that exists on iOS. The public interface of the core and of the test chip is guarded by API dumps checked in the build.</p>
+</section>
+
+<section id="requirements" aria-labelledby="requirements-h">
+  <h2 id="requirements-h">4. Requirements</h2>
+  <div class="scroll" role="region" aria-label="Requirements per platform" tabindex="0">
+    <table>
+      <caption>For an application that uses the library</caption>
+      <thead><tr><th scope="col">&nbsp;</th><th scope="col">Android</th><th scope="col">iOS</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Minimum version</th><td>API 24</td><td>iOS 16.0</td></tr>
+        <tr><th scope="row">Hardware</th><td>A phone with NFC</td><td>An iPhone with NFC</td></tr>
+        <tr><th scope="row">Permissions and declarations</th><td><code>android.permission.NFC</code> in the application manifest (the library sources declare no permission; the app in <code>app/</code> declares it, with <code>android.hardware.nfc</code> as a required feature, and also <code>android.permission.CAMERA</code> for its MRZ scanner). An application that uses the trust-list artifact also needs network access for its https request.</td><td>The <em>Near Field Communication Tag Reading</em> capability, which adds <code>TAG</code> to the <code>com.apple.developer.nfc.readersession.formats</code> entitlement (and <code>PACE</code> for the PACE polling option). In <code>Info.plist</code>: <code>NFCReaderUsageDescription</code>, and the identifier <code>A0000002471001</code> under <code>com.apple.developer.nfc.readersession.iso7816.select-identifiers</code>.</td></tr>
+        <tr><th scope="row">Architectures</th><td>arm64-v8a, armeabi-v7a, x86_64 for the gmrtd engine (the three Go libraries kept in the repository)</td><td>Device arm64 and Apple silicon simulator. No Intel simulator slice in the framework. The simulator has no NFC.</td></tr>
+        <tr><th scope="row">Build of the application</th><td>Kotlin compiler 2.3 or later, by the compatibility rule of Kotlin (the library is compiled with Kotlin 2.4, the only version it is tested with). With the JMRTD engine, packaging exclusions for duplicated Bouncy Castle files (see <code>app/android/build.gradle.kts</code>).</td><td>Xcode and Swift Package Manager. The package declares iOS 16.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="scroll" role="region" aria-label="Toolchain versions to build the library" tabindex="0">
+    <table>
+      <caption>To build the library from source (as declared in the repository)</caption>
+      <thead><tr><th scope="col">Tool</th><th scope="col">Version</th><th scope="col">Declared in</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Gradle</th><td>9.6.0</td><td><code>gradle/wrapper/gradle-wrapper.properties</code></td></tr>
+        <tr><th scope="row">Kotlin</th><td>2.4.20</td><td><code>gradle/libs.versions.toml</code></td></tr>
+        <tr><th scope="row">Android Gradle plugin</th><td>9.4.1</td><td><code>gradle/libs.versions.toml</code></td></tr>
+        <tr><th scope="row">Android compile SDK / min SDK</th><td>37 / 24</td><td><code>gradle/libs.versions.toml</code></td></tr>
+        <tr><th scope="row">iOS minimum</th><td>16.0</td><td><code>gradle/libs.versions.toml</code>, <code>Package.swift</code>, the app project</td></tr>
+        <tr><th scope="row">Compose Multiplatform (app only)</th><td>1.13.0</td><td><code>gradle/libs.versions.toml</code></td></tr>
+        <tr><th scope="row">JDK</th><td>21 (toolchain)</td><td>the module build files</td></tr>
+        <tr><th scope="row">Go</th><td>1.27.3</td><td><code>engine-gmrtd/go/go.mod</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Rebuilding the Go binaries also needs <code>gomobile</code> and, for Android, an NDK (<code>ANDROID_NDK_HOME</code>). Xcode is needed for the iOS targets. Everything that needs no device runs with <code>./gradlew check</code>, which includes the Go tests.</p>
+</section>
+
+<section id="licences" aria-labelledby="licences-h">
+  <h2 id="licences-h">5. Licences</h2>
+  <p>The code of the library is Apache-2.0. Third-party components keep their own licences; the full texts are in the repository and indexed in <a href="https://github.com/alvaroq/nfc-document-reader/blob/main/THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES.md</a>. A build task fails when a dependency is not on the allow-list.</p>
+  <div class="scroll" role="region" aria-label="Licences" tabindex="0">
+    <table>
+      <caption>Components and licences</caption>
+      <thead><tr><th scope="col">Component</th><th scope="col">Used by</th><th scope="col">Licence</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">The library itself</th><td>all artifacts</td><td>Apache-2.0</td></tr>
+        <tr><th scope="row">gmrtd 1.10.0, patched copy</th><td>gmrtd engine</td><td>MIT</td></tr>
+        <tr><th scope="row">Brainpool curves (this project&rsquo;s own package)</th><td>gmrtd engine</td><td>Apache-2.0</td></tr>
+        <tr><th scope="row">cmac, cbor, float16 (Go modules)</th><td>gmrtd engine</td><td>MIT</td></tr>
+        <tr><th scope="row">Go runtime and standard library 1.27.3; <code>golang.org/x/mobile</code></th><td>gmrtd engine</td><td>BSD-3-Clause</td></tr>
+        <tr><th scope="row">JMRTD 0.8.10</th><td>JMRTD engine</td><td>LGPL-3.0-or-later</td></tr>
+        <tr><th scope="row">scuba-smartcards 0.1.0</th><td>JMRTD engine</td><td>LGPL-3.0-or-later</td></tr>
+        <tr><th scope="row">cert-cvc 1.4.13</th><td>JMRTD engine</td><td>LGPL-2.1</td></tr>
+        <tr><th scope="row">Bouncy Castle 1.87</th><td>JMRTD engine; trust-list (Android); test chip</td><td>MIT</td></tr>
+        <tr><th scope="row">jp2-android 1.1.0 (with OpenJPEG)</th><td>photo</td><td>BSD-2-Clause</td></tr>
+        <tr><th scope="row">Kotlin standard library 2.4.20, kotlinx.coroutines 1.11.0</th><td>core and the others</td><td>Apache-2.0</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Choosing the JMRTD engine brings LGPL obligations for the application that ships it: see the <a href="https://github.com/alvaroq/nfc-document-reader/blob/main/engine-jmrtd/LICENSING.md">licensing note</a>. The gmrtd engine and the core carry no copyleft dependency.</p>
+</section>
+
+<section id="coverage" aria-labelledby="coverage-h">
+  <h2 id="coverage-h">6. What is covered and what has been tested</h2>
+  <p>A document type is declared supported only after a real one has been read. The repository records no personal data about any document; the tested documents are listed in <a href="https://github.com/alvaroq/nfc-document-reader/blob/main/docs/tested-documents.md">tested-documents.md</a>.</p>
+
+  <h3 id="coverage-real">Read from a real document</h3>
+  <ul>
+    <li>One passport: Spain, passport, TD3, issued 2015. Read on 2026-11-25 and 2026-11-26 on two Android phones (both engines) and one iPhone (gmrtd).</li>
+    <li>PACE with the MRZ key. Chip Authentication passed on both engines and all three phones, after the fix described in <a href="#engines">section 8</a>.</li>
+    <li>Data group hashes and the document signature passed on both engines. The JPEG 2000 face image decoded.</li>
+    <li>Trust chain, read with anchors loaded on the device: the issuer signature held and the signer certificate was past its dates, reported as <code>CERTIFICATE_NOT_VALID</code> by both engines. The passport itself is expired. A chain that passes with a certificate inside its dates has not been seen on a real document.</li>
+  </ul>
+  <div class="note caution">
+    <p><strong>Date of these reads.</strong> They were made in November 2026 with earlier builds of the binaries. The code has changed since (see section 8 and the list of checks in section 7). No read of a real document has been made with the current build, so the real-document results above describe what happened then, not a guarantee about this version.</p>
+  </div>
+
+  <h3 id="coverage-sim">Proven on the simulated chip</h3>
+  <p>The simulated chip uses real cryptography and synthetic documents signed by a throwaway authority created at run time. The JMRTD engine runs against it inside <code>./gradlew check</code>. The gmrtd engine runs against it through its Go facade (a small test program reads the chip over a local connection) inside the same command; the Android instrumented tests of the gmrtd engine need an emulator or a phone and are separate.</p>
+  <ul>
+    <li>BAC; PACE (generic mapping, ECDH, AES-128) on two curves, with an MRZ key and with a CAN.</li>
+    <li>Chip Authentication (ECDH) with AES-128 and with 3DES; Active Authentication with RSA.</li>
+    <li>Wrong MRZ key and wrong CAN; a changed data group; a wrong signature; an anchor of another authority; an expired signer certificate.</li>
+    <li>Hostile or faulty behaviours of the chip (<code>ChipBehaviour</code>): a refused extended length, a PACE set-up failure, a bad Active Authentication signature, removal of the document after some commands, files that the signed object lists and the chip hides, and a clone that answers Chip Authentication without changing its keys.</li>
+    <li>Only the requested data groups and the two key files are selected on the chip.</li>
+  </ul>
+
+  <h3 id="coverage-not">Not tested</h3>
+  <ul>
+    <li>PACE with integrated or chip-authentication mapping against a chip; Diffie-Hellman variants; ECDSA Active Authentication against a chip.</li>
+    <li>TD1 and TD2 documents (identity cards), a CAN against a real chip, a wrong key against a real chip.</li>
+    <li>A second country; a trust chain that passes with a real document.</li>
+    <li>Cancellation on iOS. Photo decoding on iOS (there is none yet).</li>
+    <li>ISO/IEC 39794-5 face containers on a real document (read from the simulated chip only).</li>
+  </ul>
+</section>
+
+<section id="result" aria-labelledby="result-h">
+  <h2 id="result-h">7. What a read returns</h2>
+  <p>The MRZ data, the face image, the raw files read, the access protocol used, and a <code>VerificationReport</code> with four results. Each is <code>PASSED</code>, <code>FAILED</code> or <code>NOT_AVAILABLE</code>, with a reason. A check that could not run is never <code>PASSED</code>.</p>
+  <div class="scroll" role="region" aria-label="The four checks" tabindex="0">
+    <table>
+      <caption>The four checks</caption>
+      <thead><tr><th scope="col">Check</th><th scope="col">A pass proves</th><th scope="col">A pass does not prove</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>dataGroupHashes</code></th><td>The files read are the ones that were signed. A data group the signed object lists, that was asked for and that the chip withholds, makes this check <code>FAILED</code> (gmrtd) or fails the read (JMRTD).</td><td>That whoever signed is a real authority.</td></tr>
+        <tr><th scope="row"><code>sodSignature</code></th><td>The signed object was signed with the key of the certificate the document carries.</td><td>Whose certificate that is: anybody can make one.</td></tr>
+        <tr><th scope="row"><code>trustChain</code></th><td>That certificate was issued by a trust anchor you supplied, and is inside its dates today.</td><td>That the anchor belongs to the document&rsquo;s own country (the countries are not compared). Revocation is not checked.</td></tr>
+        <tr><th scope="row"><code>chipAuthenticity</code></th><td>The chip holds a private key that matches a public key stored in the signed document: it is not a plain copy of the files.</td><td>That the data are authentic. Read it together with the other three.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="result-rules">Rules</h3>
+  <ul>
+    <li><code>VerificationReport.isAuthentic()</code> is <code>true</code> only when all four checks passed. Integrity and signature alone are met by a forged document signed with a self-made certificate. A relaxation is a named option: <code>isAuthentic(AuthenticityPolicy { acceptDocumentsWithoutChipAuthentication = true })</code> also accepts a document that has no copy protection, and nothing else.</li>
+    <li>An issuer your anchors do not know (or no anchors at all) gives <code>trustChain</code> <code>NOT_AVAILABLE</code>, not <code>FAILED</code>. Treat <code>NOT_AVAILABLE</code> as &ldquo;not verified&rdquo;.</li>
+    <li>A signer certificate issued by your anchor but outside its dates today has its own reason, <code>CERTIFICATE_NOT_VALID</code>, and it is said only after the issuer signature held.</li>
+    <li><code>chipAuthenticity</code> is <code>NOT_AVAILABLE</code> with <code>NOT_SUPPORTED_BY_DOCUMENT</code> when the document offers no mechanism, <code>DATA_UNREADABLE</code> when it could not be checked, and, for gmrtd after PACE-CAM alone, <code>NOT_SUPPORTED_BY_ENGINE</code>. It is <code>FAILED</code> when any mechanism that ran failed, even if another passed.</li>
+    <li>PACE-CAM alone never makes <code>chipAuthenticity</code> pass: the engine does not verify the file its key comes from, so Chip Authentication (or Active Authentication) decides.</li>
+    <li>Chip Authentication is proven by a command sent under the new keys, in both engines. Neither engine reads data groups under those keys.</li>
+    <li>A check that passed says nothing about the person holding the document.</li>
+  </ul>
+</section>
+
+<section id="engines" aria-labelledby="engines-h">
+  <h2 id="engines-h">8. Why there are two engines</h2>
+  <p>gmrtd is the only engine that runs on iOS, and it has a permissive licence. JMRTD is the long-established engine on Android and adds LGPL obligations. The library keeps both because the second engine works as a reference: the two defects below were found by reading the same document with both and comparing the answers. The engines differ in a few results, listed in <a href="https://github.com/alvaroq/nfc-document-reader/blob/main/docs/engines.md">engines.md</a>.</p>
+
+  <h3 id="defect-1">Defect 1: a genuine chip was reported as a fake</h3>
+  <div class="scroll" role="region" aria-label="Defect 1" tabindex="0">
+    <table>
+      <caption>Chip Authentication with 3DES</caption>
+      <tbody>
+        <tr><th scope="row">Symptom</th><td>On a genuine Spanish passport, the gmrtd engine reported <code>chipAuthenticity</code> as failed while JMRTD reported it as passed.</td></tr>
+        <tr><th scope="row">Cause</th><td>The chip announces Chip Authentication with 3DES and refuses one of the two commands that start it (MSE:Set AT, status word 6A88); it wants the other (MSE:Set KAT). gmrtd 1.10.0 used MSE:Set KAT only in a case that did not apply here.</td></tr>
+        <tr><th scope="row">Fix</th><td>In the patched copy of gmrtd: MSE:Set AT is tried first and, when the chip refuses it for a 3DES document, Chip Authentication starts again with MSE:Set KAT. <code>engine-gmrtd/go/third_party/gmrtd/chipauth/chip_auth.go:458-460</code>, with the wrapped error in <code>iso7816/nfc_session.go:44-46,222</code>. Described in <code>PATCHES.md</code>.</td></tr>
+        <tr><th scope="row">Tests that pin it</th><td>The simulated chip reproduces the refusal (<code>chipAuthenticationTripleDes</code>). Pinned for gmrtd by <code>paceAndChipAuthenticationOnAGenuineDocumentGiveChipPassed</code> (run in <code>./gradlew check</code>; <code>test-chip/src/test/kotlin/.../ChipClientTest.kt:81</code>, with the 3DES case) and, on a device, <code>chipAuthenticationWithTripleDesProvesTheChip</code> (<code>engine-gmrtd/src/androidDeviceTest/.../SimulatedChipTest.kt:291</code>). For JMRTD: <code>chipAuthenticationWithTripleDesProvesTheChipAndTheReadGoesOn</code> (<code>engine-jmrtd/src/androidHostTest/.../SimulatedChipTest.kt:319</code>).</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="defect-2">Defect 2: the issuer check on iOS</h3>
+  <div class="scroll" role="region" aria-label="Defect 2" tabindex="0">
+    <table>
+      <caption>Trust anchors and the dates of the signer certificate</caption>
+      <tbody>
+        <tr><th scope="row">Symptom</th><td>On iOS the issuer check first answered &ldquo;unknown issuer&rdquo; for every document, and then answered &ldquo;verified&rdquo; for a signer certificate that was past its dates. On Android an expired certificate could not be told from a false signature.</td></tr>
+        <tr><th scope="row">Cause (a)</th><td>The Go facade kept each trust anchor pointing into a memory area that gomobile lends only for the duration of the call. When the anchor was used later, its content had changed.</td></tr>
+        <tr><th scope="row">Cause (b)</th><td>gmrtd judges certificate dates at the signing time the document states, not today, and reported an expiry before the issuer signature was checked.</td></tr>
+        <tr><th scope="row">Fix</th><td>(a) The facade copies the bytes when it receives them: <code>bytes.Clone(der)</code> in <code>engine-gmrtd/go/facade/facade.go:120</code>. (b) <code>chainCheck</code> (<code>facade.go:475</code>) verifies the issuer signature first and the dates, judged today, after it. A new reason, <code>CERTIFICATE_NOT_VALID</code>, exists in both engines.</td></tr>
+        <tr><th scope="row">Tests that pin it</th><td>(a) <code>TestAnAnchorOutlivesTheBufferItCameIn</code> (<code>engine-gmrtd/go/facade/anchors_test.go:7</code>). (b) <code>TestACertificateOutsideItsDatesTodayIsReportedOnlyAfterTheIssuerSignatureHolds</code> and <code>TestAnExpiredCertificateNobodyVouchedForIsNeverReportedAsExpired</code> (<code>facade/chaindates_test.go:31,57</code>); <code>anExpiredSignerCertificateFailsTheChainAndNotTheSignature</code> in the gmrtd device tests (<code>SimulatedChipTest.kt:417</code>) and in the JMRTD tests (<code>SimulatedChipTest.kt:431</code>).</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Neither defect would have shown in a single engine with the tests that existed then. The Go tests now run inside <code>./gradlew check</code>, which fails if one of them fails.</p>
+
+  <h3 id="engines-hardening">Other changes that apply to both engines</h3>
+  <ul>
+    <li>The gmrtd copy of 1.10.0 is cut down to the packages the engine uses, with its changes listed in <a href="https://github.com/alvaroq/nfc-document-reader/blob/main/engine-gmrtd/go/third_party/PATCHES.md">PATCHES.md</a>; the Go binaries are kept with checksums that the build verifies.</li>
+    <li>Both engines ask the chip only for the data groups requested plus DG14 and DG15.</li>
+    <li>The photo decoder refuses a picture above a pixel limit (4,000,000 by default).</li>
+  </ul>
+</section>
+
+<section id="size" aria-labelledby="size-h">
+  <h2 id="size-h">9. Size and performance</h2>
+  <p>The figures below are file sizes measured on 2026-12-05 on files in the repository tree. They are what the files occupy on disk, not what the library adds to an installed application. The added size of an application has not been measured for this version.</p>
+
+  <div class="scroll" role="region" aria-label="Measured file sizes" tabindex="0">
+    <table>
+      <caption>File sizes in the tree (bytes, with MiB rounded)</caption>
+      <thead><tr><th scope="col">File</th><th scope="col">Size</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Go library, Android arm64-v8a (<code>libgojni.so</code>)</th><td>5,340,864 bytes (5.09 MiB)</td></tr>
+        <tr><th scope="row">Go library, Android armeabi-v7a</th><td>5,550,280 bytes (5.29 MiB)</td></tr>
+        <tr><th scope="row">Go library, Android x86_64</th><td>5,781,344 bytes (5.51 MiB)</td></tr>
+        <tr><th scope="row">Go binding for iOS, device slice (<code>Facade</code>, arm64)</th><td>6,753,552 bytes (6.44 MiB)</td></tr>
+        <tr><th scope="row">Go binding for iOS, simulator slice (arm64 and x86_64 in one file)</th><td>13,142,488 bytes (12.53 MiB)</td></tr>
+        <tr><th scope="row">JPEG 2000 decoder (<code>libopenjpeg.so</code> inside the app&rsquo;s debug APK): arm64-v8a, armeabi-v7a, x86, x86_64</th><td>407,840; 323,484; 490,344; 484,584 bytes</td></tr>
+        <tr><th scope="row">Debug APK of the consumer app (both engines, photo, all ABIs, not shrunk)</th><td>35,034,972 bytes (33.41 MiB)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Almost all of the weight of the gmrtd engine on Android is its native Go library, and each ABI an application ships adds one. JMRTD is Java and adds no native library.</p>
+
+  <h3 id="size-time">Read times</h3>
+  <p>These are earlier measurements, recorded in <a href="https://github.com/alvaroq/nfc-document-reader/blob/main/docs/tested-documents.md">tested-documents.md</a> from reads of 2026-11-25 and 2026-11-26. They were taken with previous binaries, with the same single passport and one read per cell, so they are not statistics and do not describe the current build.</p>
+  <div class="scroll" role="region" aria-label="Earlier read times" tabindex="0">
+    <table>
+      <caption>Time of one read, earlier measurements (seconds)</caption>
+      <thead><tr><th scope="col">Phone</th><th scope="col">gmrtd</th><th scope="col">JMRTD</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">OnePlus Nord N10, Android 11</th><td>5.4</td><td>6.1</td></tr>
+        <tr><th scope="row">OPPO CPH2797, Android 17</th><td>5.7</td><td>4.5</td></tr>
+        <tr><th scope="row">iPhone XS, iOS 18.7</th><td>5.2 (two earlier reads started from Xcode took 10.7 and 13.6)</td><td>no JMRTD on iOS</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Memory, battery and time per phase have not been measured.</p>
+</section>
+
+<section id="limits" aria-labelledby="limits-h">
+  <h2 id="limits-h">10. Known limits</h2>
+  <ul>
+    <li>The issuer&rsquo;s country is not compared with the document&rsquo;s; revocation lists are not read; an older genuine trust list put back in its place is accepted while its signer is valid.</li>
+    <li>Keys and document data stay in memory until the application releases them; the library does not claim to erase anything.</li>
+    <li>The JMRTD engine verifies only the first signer of a document and does not report PACE-CAM.</li>
+    <li>The engines differ in some results for the same document.</li>
+    <li>Not all documents are covered: see <a href="#coverage">section 6</a>.</li>
+  </ul>
+  <p>Details: <a href="https://github.com/alvaroq/nfc-document-reader/blob/main/SECURITY.md">SECURITY.md</a> (what a result proves, what is kept in memory, how to report a vulnerability), <a href="https://github.com/alvaroq/nfc-document-reader/blob/main/docs/engines.md">docs/engines.md</a> (where the engines differ), and the <a href="https://github.com/alvaroq/nfc-document-reader/blob/main/CHANGELOG.md">changelog</a>.</p>
+</section>
+
+</main>
+
+<footer>
+  <p>NFC Document Reader 0.1.0, pre-release. This page describes the repository as it is; the statements about real documents are dated in section 6.</p>
+</footer>
+
+</div>
+</body>
+</html>

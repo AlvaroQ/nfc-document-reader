@@ -1,0 +1,1565 @@
+package reader
+
+import (
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"reflect"
+	"sync"
+	"testing"
+
+	"github.com/gmrtd/gmrtd/cms"
+	"github.com/gmrtd/gmrtd/cryptoutils"
+	"github.com/gmrtd/gmrtd/document"
+	"github.com/gmrtd/gmrtd/iso7816"
+	"github.com/gmrtd/gmrtd/oid"
+	"github.com/gmrtd/gmrtd/pace"
+	"github.com/gmrtd/gmrtd/password"
+	"github.com/gmrtd/gmrtd/tlv"
+	"github.com/gmrtd/gmrtd/utils"
+)
+
+// MockStatus records the status updates it receives, so tests can assert on them.
+// NB guarded by a mutex because TestReaderConcurrentAccess shares one instance.
+type MockStatus struct {
+	mu       sync.Mutex
+	statuses []Status
+}
+
+func (s *MockStatus) Status(status Status) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.statuses = append(s.statuses, status)
+}
+
+func (s *MockStatus) Recorded() []Status {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]Status(nil), s.statuses...)
+}
+
+func EmptyCscaTrustStore(t *testing.T) cms.CertPool {
+	t.Helper()
+
+	return &cms.GenericCertPool{}
+}
+
+func TestReaderSetup(t *testing.T) {
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.MockTransceiver{})
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+
+	if reader.skipPace {
+		t.Errorf("Reader should default to PACE=Yes")
+	}
+
+	reader.SkipPace()
+
+	if !reader.skipPace {
+		t.Errorf("Reader should now have PACE=NO")
+	}
+}
+
+func TestWithAAChallenge(t *testing.T) {
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.MockTransceiver{})
+
+	t.Run("valid 8 bytes", func(t *testing.T) {
+		reader, err := NewReader(&status, nfc, EmptyCscaTrustStore(t)).WithAAChallenge(make([]byte, 8))
+		if err != nil {
+			t.Errorf("unexpected error: %s", err)
+		}
+		if reader == nil {
+			t.Errorf("expected non-nil reader")
+		}
+	})
+
+	invalidSizes := []struct {
+		name string
+		size int
+	}{
+		{"empty", 0},
+		{"7 bytes", 7},
+		{"9 bytes", 9},
+		{"16 bytes", 16},
+	}
+	for _, tc := range invalidSizes {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := NewReader(&status, nfc, EmptyCscaTrustStore(t)).WithAAChallenge(make([]byte, tc.size))
+			if err == nil {
+				t.Errorf("expected error for challenge of length %d", tc.size)
+			}
+		})
+	}
+}
+
+func TestRecordAtrAts(t *testing.T) {
+	var expAtr []byte = utils.HexToBytes("1234567890")
+	var expAts []byte = utils.HexToBytes("ABCDEF")
+
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.MockTransceiver{})
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(expAtr, expAts, password)
+
+	err := recordAtrAts(reader, state)
+	if err != nil {
+		t.Fatalf("Unexpected error: %s", err)
+	}
+
+	// verify that ATR was recorded
+	if !bytes.Equal(state.docEx.Session.ChipActivationRsp.Atr, expAtr) {
+		t.Errorf("ATR differs to expected (act:%X) (exp:%X)", state.docEx.Session.ChipActivationRsp.Atr, expAtr)
+	}
+
+	// verify that ATS was recorded
+	if !bytes.Equal(state.docEx.Session.ChipActivationRsp.Ats, expAts) {
+		t.Errorf("ATS differs to expected (act:%X) (exp:%X)", state.docEx.Session.ChipActivationRsp.Ats, expAts)
+	}
+}
+
+func TestReadLDS1DgsMissingSOD(t *testing.T) {
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&PanicTransceiver{P: "will panic if called"})
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+	var err error
+
+	err = readLDS1dgs(reader, state)
+	if err == nil {
+		t.Errorf("Expected error")
+	}
+}
+
+func TestReadLDS1DgsFilesNotFound(t *testing.T) {
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: utils.HexToBytes("6A82")}) // 6A82: file not found
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+	var err error
+
+	sodBytes := utils.HexToBytes("778209C5308209C106092A864886F70D010702A08209B2308209AE020103310D300B0609608648016503040201308201210606678108010101A0820115048201113082010D020101300B06096086480165030402013081EA302502010104208FA1F1B3F615AE683384A265EB321054AD974FEB90EC8A87311695996D80F61C302502010204202CC691A10F9F130DD092F36AFC6D04D1BB50386F1C757822AA7EEE93E340C06630250201030420DB17E0157E92A19D01492E87637D32CC3F7CA2D37B09E25063D4C787B25349183025020104042043E3EE196D699D5190F42E0FC28E83FB79784D4BD8F5FE78F39064B82A36CBF7302502010D0420ECE32CDFA98B532A9544AC359A10A510371D1C05BB766700948CB07719E1E3FB302502010E04209CDA75E7B4F6168E6586CCD175C0AAB3E90F47A68D68E922122937414A90622D300E1304303130381306303430303030A08206603082065C30820410A00302010202045FCDCC69304106092A864886F70D01010A3034A00F300D06096086480165030402010500A11C301A06092A864886F70D010108300D06096086480165030402010500A2030201203060310B30090603550406130253473121301F060355040A0C184D696E6973747279206F6620486F6D652041666661697273310C300A060355040B0C034943413120301E06035504030C1753696E6761706F72652050617373706F72742043412035301E170D3232303932373032333631325A170D3333303232373135303834315A305D310B30090603550406130253473121301F060355040A0C184D696E6973747279206F6620486F6D652041666661697273310C300A060355040B0C03494341311D301B06035504030C1453472044534331302032303232303932372D303130820122300D06092A864886F70D01010105000382010F003082010A0282010100AB3BABCE4F47AA14EED435CA172DA236DC346AE818BF16EA5EB0EBD5DC865FFF89A1F7B41E1D505681F1FF6B64088726CA334A35A7E8F47164C36A3D5A3A2F342BC99594615F28B205C8A4231D0EC189C3F1716F9D0F55D42D25CEF87FE5241DA271F05F8E26486B4E656F1DB0F532D5873D0D8DF27B2F46F008D7C360526C1143B9CA395CFA2DCF9AD0EB4435D107FFE5F7FDB3256FE003435B97E49522518E6A0431E1BDD5534B9184D0891CEFA5E368930DE14626BEEC73E7C08534B1C3D35DB0319F50DAC8E43A21546A9D2269D5C454CCE6D4D3AF5BDFEC5CC44B74140103E5FF515E4F9F8B5424C73CB77773CE0A566B84A5051B82635EDBB1110E70DB0203010001A38201B7308201B3300E0603551D0F0101FF0404030207803015060767810801010602040A30080201003103130150301B0603551D1204143012A410300E310C300A06035504070C03534750301B0603551D1104143012A410300E310C300A06035504070C035347503081E20603551D1F0481DA3081D7305CA05AA058862A68747470733A2F2F706B64646F776E6C6F6164312E6963616F2E696E742F43524C732F5347502E63726C862A68747470733A2F2F706B64646F776E6C6F6164322E6963616F2E696E742F43524C732F5347502E63726C3077A075A073A471306F310B30090603550406130253473121301F060355040A0C184D696E6973747279206F6620486F6D652041666661697273310C300A060355040B0C034943413120301E06035504030C1753696E6761706F72652050617373706F72742043412035310D300B06035504030C0443524C31302B0603551D1004243022800F32303232303932373032333631325A810F32303233303232373135303834315A301F0603551D2304183016801484CD5D8A477755058D4EC97E0D4992322BE1C545301D0603551D0E0416041410274D05FE684E95BAA3C265FE8A65CDBCC185F4304106092A864886F70D01010A3034A00F300D06096086480165030402010500A11C301A06092A864886F70D010108300D06096086480165030402010500A2030201200382020100A95576A7F29F4C1CC5E24314B0765E043D39562BCED927F2AC1ECE0D57A81EA2B6C106C75EF154D606AD06B00829651D139BB0F9BF3647E0C1EB3940F38C297F0617FBD0EB487E6247677374C727E750317437F93EE79ABA5ECFCA63BB92E900A74FD14A925E00780D41E47386D619B0185352F183A8A07132E86C4119F6AD804DD275EB7F64DA170F3FD77A457E4330E2EFB9EA7B1D06001ACA7FFB0AB82C5EA3FC0D510E60D4F6A44DABCFD40682B9B44D07F30CA4C02DC8206422F52036A728BABFC847CBC15D44B766412875E9797D08ADE79B1F8AB61D44E7E4DFC583FE09FB6CFAE10D953BCBECFB9073D2F94CF3EC94D987CC83BFAE02E2CC723E8A49C08EF1407AA0429428CF48DA18745785D29DE8E38310DCD9F3B76028D25A7B9858D3500B51B694EFBCD660216EF6766CA7685E6C0225DD5090DD2A370B96D3745983A4FF5B0704F6ADB97489BDBE823049E21B9F6D514B448DA18B1F98569EE75938598C0585CEC7DA852264DFCA9715A201DB1E46F56D8D33311FA056B3A61468E835CA444A029E59DFB235242588A9D1FA0FDC527656FFFEF18B0E1723346F77CF75929A30BCB0461CFCE1608135FA62E056D61AA8A0BAEB4E359B9BE69AEB538144583454CF973BB7362E104BF55EF6DC6E69131F3380940E15E7256CFECAAE812FB984540E79D83B1F466917508E46B51F6DEB468F375901B4D79CEAEDCA3182020F3082020B02010130683060310B30090603550406130253473121301F060355040A0C184D696E6973747279206F6620486F6D652041666661697273310C300A060355040B0C034943413120301E06035504030C1753696E6761706F72652050617373706F7274204341203502045FCDCC69300B0609608648016503040201A048301506092A864886F70D01090331080606678108010101302F06092A864886F70D01090431220420985BA4E3CF3921358F9D742C74B4946451D3099C4DC35DF338E7DC9994BDC27C304106092A864886F70D01010A3034A00F300D06096086480165030402010500A11C301A06092A864886F70D010108300D06096086480165030402010500A203020120048201005488B562ADB63391C274AF842DD58243266AABEA01C52FA24C93052796E1621EEC251740BC33241C4947A3D0F3A2CD9637F8BCCACA2D57D1AFB1164C96D4FEA242F271A265A9FA15E37BAC8D6829323CA3DCC21A169F37EF2628204A242D3F121A2A21B45471E5A71EDAC221D0258ED1DF132179734CC565F46DAD9959A7EA7FEB2BA4B92A3830E64E8FB45FDBC42759FFFF3CECB6C6FF3FAF71FB45E084309324DBB8D39DD1111A9E7681F64D14FEE679ECCB9B7A756174FC7CB49BDA3EF5FF678A1A35068CAE83B92A4C1B96097317E4ED14C43932EF62D916480E5A64D66DA7529D8291F15C5EF8B76286CEFD82A23D3502C5404ACC1C45F3AF3DCA7B8190")
+	state.docEx.Document.Mf.Lds1.Sod, err = document.NewSOD(sodBytes)
+	if err != nil {
+		t.Fatalf("Unexpected error: NewSOD: %s", err)
+	}
+
+	// NB no errors expected
+	err = readLDS1dgs(reader, state)
+	if err != nil {
+		t.Errorf("Unexpected error: readLDS1files: %s", err)
+	}
+}
+
+func TestReadLDS1DgsSkipImages(t *testing.T) {
+	// verify that DG2/DG7 are not read when skipImages is set
+	// PanicTransceiver panics on any APDU, so if any file read is attempted the test fails
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&PanicTransceiver{P: "no file reads expected when skipImages is set"})
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	state.docEx.Document.Mf.Lds1.Sod = &document.SOD{
+		LdsSecurityObject: &document.LDSSecurityObject{
+			DataGroupHashValues: []document.DataGroupHash{
+				{DataGroupNumber: 2},
+				{DataGroupNumber: 7},
+			},
+		},
+	}
+
+	reader.SkipImages()
+
+	err := readLDS1dgs(reader, state)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+}
+
+func TestSelectMF(t *testing.T) {
+	var mockTransceiver iso7816.MockTransceiver
+	// SELECT MF command
+	mockTransceiver.AddReqRsp("00a4000c023f00", "9000")
+
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&mockTransceiver)
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	err := selectMF(reader, state)
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+}
+
+func TestSelectMFToleratesError(t *testing.T) {
+	// NB the selectMF reader-step tolerates any error from nfc.SelectMF (e.g. an unrecognised
+	// vendor-specific status here, or the chip being otherwise unreachable) since selecting the
+	// MF is not essential - a genuinely dead/unreachable chip will instead fail clearly on a
+	// later step.
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: utils.HexToBytes("6FFF")})
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	err := selectMF(reader, state)
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+}
+
+func TestSelectMrtdApplication(t *testing.T) {
+	var mockTransceiver iso7816.MockTransceiver
+	// SELECT MRTD AID command
+	mockTransceiver.AddReqRsp("00a4040c07a0000002471001", "9000")
+
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&mockTransceiver)
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	err := selectMrtdApplication(reader, state)
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+}
+
+func TestSelectMrtdApplicationFileNotFound(t *testing.T) {
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: utils.HexToBytes("6A82")}) // 6A82: file not found
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	err := selectMrtdApplication(reader, state)
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+}
+
+func TestSelectMrtdApplicationCardDeadError(t *testing.T) {
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: utils.HexToBytes("6FFF")}) // 6FFF: card dead
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	err := selectMrtdApplication(reader, state)
+	if err == nil {
+		t.Errorf("Expected error")
+	}
+}
+
+func TestReadEfSodFileNotFound(t *testing.T) {
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: utils.HexToBytes("6A82")}) // 6A82: file not found
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	err := readEfSod(reader, state)
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+}
+
+func TestReadEfSodCardDeadError(t *testing.T) {
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: utils.HexToBytes("6FFF")}) // 6FFF: card dead
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	err := readEfSod(reader, state)
+	if err == nil {
+		t.Errorf("Expected error")
+	}
+}
+
+func TestReadEfSodInvalidFileContent(t *testing.T) {
+	var transceiver iso7816.MockTransceiver
+
+	// setup the transceiver to allow the file to be selected, and read
+	// - however, the file does not contain valid data
+
+	// select file
+	transceiver.AddReqRsp(
+		"00a4020c02011d",
+		"9000",
+	)
+
+	// read binary (first 4 bytes)
+	transceiver.AddReqRsp(
+		"00b0000004",
+		"011000019000",
+	)
+
+	// read binary (next 12 bytes, from offset 4)
+	transceiver.AddReqRsp(
+		"00b000040e",
+		"02030405060708090A0B0C0D0E0F9000",
+	)
+
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&transceiver)
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	err := readEfSod(reader, state)
+	if err == nil {
+		t.Errorf("Expected error")
+	}
+}
+
+func TestReadEfComFileNotFound(t *testing.T) {
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: utils.HexToBytes("6A82")}) // 6A82: file not found
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	err := readEfCom(reader, state)
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+}
+
+func TestReadEfComCardDeadError(t *testing.T) {
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: utils.HexToBytes("6FFF")}) // 6FFF: card dead
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	err := readEfCom(reader, state)
+	if err == nil {
+		t.Errorf("Expected error")
+	}
+}
+
+func TestReadEfComInvalidFileContent(t *testing.T) {
+	var transceiver iso7816.MockTransceiver
+
+	// setup the transceiver to allow the file to be selected, and read
+	// - however, the file does not contain valid data
+
+	// select file
+	transceiver.AddReqRsp(
+		"00a4020c02011e",
+		"9000",
+	)
+
+	// read binary (first 4 bytes)
+	transceiver.AddReqRsp(
+		"00b0000004",
+		"011000019000",
+	)
+
+	// read binary (next 12 bytes, from offset 4)
+	transceiver.AddReqRsp(
+		"00b000040e",
+		"02030405060708090A0B0C0D0E0F9000",
+	)
+
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&transceiver)
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	err := readEfCom(reader, state)
+	if err == nil {
+		t.Errorf("Expected error")
+	}
+}
+
+func TestReadEfDirFileNotFound(t *testing.T) {
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: utils.HexToBytes("6A82")}) // 6A82: file not found
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	err := readEfDir(reader, state)
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+}
+
+func TestReadEfDirCardDeadError(t *testing.T) {
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: utils.HexToBytes("6FFF")}) // 6FFF: card dead
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	err := readEfDir(reader, state)
+	if err == nil {
+		t.Errorf("Expected error")
+	}
+}
+
+func TestReadEfDirInvalidFileContent(t *testing.T) {
+	var transceiver iso7816.MockTransceiver
+
+	// setup the transceiver to allow the file to be selected, and read
+	// - however, the file does not contain valid data
+
+	// select file
+	transceiver.AddReqRsp(
+		"00a4020c022f00",
+		"9000",
+	)
+
+	// read binary (first 4 bytes)
+	// note: different to other similar tests as EF.DIR does not have a root tag
+	//       - instead we use tag-61 without a child tag-4F(AID) to trigger an error
+	transceiver.AddReqRsp(
+		"00b0000004",
+		"611000019000",
+	)
+
+	// read binary (next 12 bytes, from offset 4)
+	transceiver.AddReqRsp(
+		"00b000040e",
+		"02030405060708090A0B0C0D0E0F9000",
+	)
+
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&transceiver)
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	err := readEfDir(reader, state)
+	if err == nil {
+		t.Errorf("Expected error")
+	}
+}
+
+func TestReadEfCardAccessFileNotFound(t *testing.T) {
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: utils.HexToBytes("6A82")}) // 6A82: file not found
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	err := readEfCardAccess(reader, state)
+
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+}
+
+func TestReadEfCardAccessCardDeadError(t *testing.T) {
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: utils.HexToBytes("6FFF")}) // 6FFF: card dead
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	err := readEfCardAccess(reader, state)
+
+	if err == nil {
+		t.Errorf("Expected error")
+	}
+}
+
+func TestReadEfCardAccessInvalidFileContent(t *testing.T) {
+	var transceiver iso7816.MockTransceiver
+
+	// setup the transceiver to allow the file to be selected, and read
+	// - however, the file does not contain valid data
+
+	// select file
+	transceiver.AddReqRsp(
+		"00a4020c02011c",
+		"9000",
+	)
+
+	// read binary (first 4 bytes)
+	transceiver.AddReqRsp(
+		"00b0000004",
+		"011000019000",
+	)
+
+	// read binary (next 12 bytes, from offset 4)
+	transceiver.AddReqRsp(
+		"00b000040e",
+		"02030405060708090A0B0C0D0E0F9000",
+	)
+
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&transceiver)
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	err := readEfCardAccess(reader, state)
+	if err == nil {
+		t.Errorf("Expected error")
+	}
+}
+
+func TestPerformPaceEmptyDocument(t *testing.T) {
+	// note: nothing in the document suggests PACE is supported (ie missing CardAccess file), so it will be silently skipped
+
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&PanicTransceiver{P: "will panic if called"})
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	var err error
+
+	err = performPace(reader, state)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	if state.docEx.Session.PaceErr != nil {
+		t.Fatalf("Pace error NOT expected (err: %s)", state.docEx.Session.PaceErr)
+	}
+
+	if state.docEx.Session.PaceResult != nil {
+		t.Fatalf("PaceResult NOT expected")
+	}
+}
+
+func TestPerformPaceTransceiverError(t *testing.T) {
+	// note: valid CardAccess with PACE indicated, but transceiver error occurs
+
+	var err error
+
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: utils.HexToBytes("6FFF")}) // 6FFF: card dead
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+
+	var pass *password.Password
+	pass, err = password.NewPasswordMrzi("123456", "100101", "301225")
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	var state *ReaderState = NewReaderState(nil, nil, pass)
+
+	// valid CardAccess from SG passport
+	var cardAccessBytes []byte = utils.HexToBytes("31143012060A04007F0007020204020402010202010D")
+
+	// setup CardAccess file that indicates PACE is supported
+	state.docEx.Document.Mf.CardAccess, err = document.NewCardAccess(cardAccessBytes)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	err = performPace(reader, state)
+	if err == nil {
+		t.Fatalf("expected PACE error to be returned (fail-closed default)")
+	}
+
+	if state.docEx.Session.PaceErr == nil {
+		t.Fatalf("Pace error expected")
+	}
+
+	if !errors.Is(err, state.docEx.Session.PaceErr) {
+		t.Fatalf("returned error should wrap PaceErr; got %v", err)
+	}
+
+	if state.docEx.Session.PaceResult == nil {
+		t.Fatalf("PaceResult expected")
+	}
+
+	if state.docEx.Session.PaceResult.Success {
+		t.Fatalf("PaceResult FAILURE expected")
+	}
+}
+
+func TestPerformPaceAllowsBacFallbackOnPaceError(t *testing.T) {
+	// Same transceiver failure as TestPerformPaceTransceiverError, but with
+	// AllowBacFallbackOnPaceError so the historical BAC-fallback path remains.
+
+	var err error
+
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: utils.HexToBytes("6FFF")}) // 6FFF: card dead
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	reader.AllowBacFallbackOnPaceError()
+
+	var pass *password.Password
+	pass, err = password.NewPasswordMrzi("123456", "100101", "301225")
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	var state *ReaderState = NewReaderState(nil, nil, pass)
+
+	var cardAccessBytes []byte = utils.HexToBytes("31143012060A04007F0007020204020402010202010D")
+	state.docEx.Document.Mf.CardAccess, err = document.NewCardAccess(cardAccessBytes)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	err = performPace(reader, state)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	if state.docEx.Session.PaceErr == nil {
+		t.Fatalf("Pace error expected to be recorded")
+	}
+
+	if state.docEx.Session.PaceResult == nil {
+		t.Fatalf("PaceResult expected")
+	}
+
+	if state.docEx.Session.PaceResult.Success {
+		t.Fatalf("PaceResult FAILURE expected")
+	}
+}
+
+func TestPerformPaceFallsBackWhenPaceUnsupportedLocally(t *testing.T) {
+	// CardAccess advertises PACE with proprietary domain parameters (id 32), which this reader
+	// does not implement. No PACE command may be sent (PanicTransceiver), and the default
+	// fail-closed policy must not refuse the read: performPace continues to BAC and records
+	// the reason in Session.PaceErr.
+
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&PanicTransceiver{P: "no PACE command expected"})
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+
+	pass, err := password.NewPasswordMrzi("123456", "100101", "301225")
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	var state *ReaderState = NewReaderState(nil, nil, pass)
+
+	var cardAccessBytes []byte = utils.HexToBytes("31143012060A04007F00070202040204020102020120")
+	state.docEx.Document.Mf.CardAccess, err = document.NewCardAccess(cardAccessBytes)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	err = performPace(reader, state)
+	if err != nil {
+		t.Fatalf("expected fallback to BAC, got error: %s", err)
+	}
+
+	if !errors.Is(state.docEx.Session.PaceErr, pace.ErrPACEUnsupportedLocally) {
+		t.Fatalf("PaceErr should record ErrPACEUnsupportedLocally; got %v", state.docEx.Session.PaceErr)
+	}
+}
+
+func TestPerformPaceSkipPace(t *testing.T) {
+	// note: skip pace indicated, even though CardAccess present and indicates PACE
+
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&PanicTransceiver{P: "will panic if called"})
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	// valid CardAccess from SG passport
+	var cardAccessBytes []byte = utils.HexToBytes("31143012060A04007F0007020204020402010202010D")
+
+	var err error
+
+	// setup CardAccess file that indicates PACE is supported
+	state.docEx.Document.Mf.CardAccess, err = document.NewCardAccess(cardAccessBytes)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	// SKIP pace
+	reader.SkipPace()
+
+	err = performPace(reader, state)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	if state.docEx.Session.PaceErr != nil {
+		t.Fatalf("Pace error NOT expected (err: %s)", state.docEx.Session.PaceErr)
+	}
+
+	if state.docEx.Session.PaceResult != nil {
+		t.Fatalf("PaceResult NOT expected")
+	}
+}
+
+func TestPerformBacExternalAuthenticateRejected(t *testing.T) {
+	// The chip answers GET CHALLENGE, then rejects EXTERNAL AUTHENTICATE (6300: wrong key). BAC must
+	// fail closed: performBac returns an error that wraps Session.BacErr, and no secure messaging is set
+	// up, so the read stops here instead of reading files from a chip that was not authenticated.
+
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.SequenceTransceiver{RApdus: [][]byte{
+		utils.HexToBytes("01020304050607089000"), // GET CHALLENGE: RND.IC
+		utils.HexToBytes("6300"),                 // EXTERNAL AUTHENTICATE: authentication failed
+	}})
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+
+	pass, err := password.NewPasswordMrzi("123456", "100101", "301225")
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	var state *ReaderState = NewReaderState(nil, nil, pass)
+
+	err = performBac(reader, state)
+	if err == nil {
+		t.Fatalf("expected BAC error to be returned (fail closed)")
+	}
+
+	if state.docEx.Session.BacErr == nil {
+		t.Fatalf("BacErr expected")
+	}
+
+	if !errors.Is(err, state.docEx.Session.BacErr) {
+		t.Fatalf("returned error should wrap BacErr; got %v", err)
+	}
+
+	if state.docEx.Session.BacResult == nil || state.docEx.Session.BacResult.Success {
+		t.Fatalf("BacResult FAILURE expected")
+	}
+
+	if nfc.SM() != nil {
+		t.Fatalf("no secure messaging expected after a failed BAC")
+	}
+}
+
+// bacRejectingTransceiver rejects EXTERNAL AUTHENTICATE but, like a clone or an emulator, still
+// serves EF.SOD in plain afterwards
+type bacRejectingTransceiver struct {
+	filesTransceiver
+}
+
+func (transceiver *bacRejectingTransceiver) Transceive(cla int, ins int, p1 int, p2 int, data []byte, le int, encodedData []byte) []byte {
+	switch ins {
+	case int(iso7816.INS_GET_CHALLENGE):
+		return utils.HexToBytes("01020304050607089000")
+	case int(iso7816.INS_EXTERNAL_AUTHENTICATE):
+		return utils.HexToBytes("6300")
+	}
+	return transceiver.filesTransceiver.Transceive(cla, ins, p1, p2, data, le, encodedData)
+}
+
+func TestReadDocumentFailsClosedOnBacError(t *testing.T) {
+	sampleDoc, err := document.SampleDocument()
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	var status MockStatus
+	transceiver := &bacRejectingTransceiver{filesTransceiver{files: map[uint16][]byte{MRTDFileIdEFSOD: sampleDoc.Mf.Lds1.Sod.RawData}}}
+	var reader *Reader = NewReader(&status, iso7816.NewNfcSession(transceiver), EmptyCscaTrustStore(t))
+
+	pass, err := password.NewPasswordMrzi("123456", "100101", "301225")
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	docEx, _, err := reader.ReadDocument(pass, nil, nil)
+	if err == nil {
+		t.Fatalf("expected ReadDocument to fail on the BAC error")
+	}
+
+	if docEx == nil || docEx.Session.BacErr == nil {
+		t.Fatalf("BacErr expected")
+	}
+
+	if !errors.Is(err, docEx.Session.BacErr) {
+		t.Fatalf("returned error should wrap BacErr; got %v", err)
+	}
+
+	if docEx.Document.Mf.Lds1.Sod != nil || docEx.Document.Mf.Lds1.Dg1 != nil {
+		t.Fatalf("no data groups expected after a failed BAC")
+	}
+}
+
+func TestPerformBacCanPasswordFailsClosed(t *testing.T) {
+	// BAC only runs with an MRZ password: DoBAC skips a CAN without sending a command and returns
+	// (nil, nil). With no secure messaging from PACE either, performBac must fail closed rather than
+	// let the read continue in plain.
+
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&PanicTransceiver{P: "no BAC command expected"})
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var state *ReaderState = NewReaderState(nil, nil, password.NewPasswordCan("123456"))
+
+	err := performBac(reader, state)
+	if !errors.Is(err, ErrNoSecureMessaging) {
+		t.Fatalf("expected ErrNoSecureMessaging; got %v", err)
+	}
+
+	if state.docEx.Session.BacErr != nil || state.docEx.Session.BacResult != nil {
+		t.Fatalf("no BAC attempt expected for a CAN password")
+	}
+
+	if nfc.SM() != nil {
+		t.Fatalf("no secure messaging expected")
+	}
+}
+
+func TestReadDocumentCanWithoutPaceFailsClosed(t *testing.T) {
+	// A CAN read that ends access control without secure messaging must stop before any LDS file is
+	// read, whichever way PACE was not used. The chip serves EF.CardAccess (when listed) and EF.SOD in
+	// plain and answers PACE and BAC commands as unsupported, like a clone or an emulator would.
+
+	sampleDoc, err := document.SampleDocument()
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	cardAccessPace := utils.HexToBytes("31143012060A04007F0007020204020402010202010D")        // PACE, brainpoolP256r1
+	cardAccessUnsupported := utils.HexToBytes("31143012060A04007F00070202040204020102020120") // PACE, proprietary parameters (id 32)
+
+	tests := []struct {
+		name       string
+		cardAccess []byte
+		configure  func(*Reader)
+	}{
+		{"SkipPace", cardAccessPace, func(r *Reader) { r.SkipPace() }},
+		{"PACE unsupported locally", cardAccessUnsupported, func(*Reader) {}},
+		{"PACE failed with AllowBacFallbackOnPaceError", cardAccessPace, func(r *Reader) { r.AllowBacFallbackOnPaceError() }},
+		{"PACE not offered", nil, func(*Reader) {}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			files := map[uint16][]byte{MRTDFileIdEFSOD: sampleDoc.Mf.Lds1.Sod.RawData}
+			if tc.cardAccess != nil {
+				files[MRTDFileIdCardAccess] = tc.cardAccess
+			}
+
+			var status MockStatus
+			var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&filesTransceiver{files: files})
+			var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+			tc.configure(reader)
+
+			docEx, _, err := reader.ReadDocument(password.NewPasswordCan("123456"), nil, nil)
+			if !errors.Is(err, ErrNoSecureMessaging) {
+				t.Fatalf("expected ErrNoSecureMessaging; got %v", err)
+			}
+
+			if docEx == nil || docEx.Session.BacErr != nil {
+				t.Fatalf("no BAC error expected for a CAN password")
+			}
+
+			if paceErr := docEx.Session.PaceErr; paceErr != nil && !errors.Is(err, paceErr) {
+				t.Fatalf("returned error should wrap PaceErr (%v); got %v", paceErr, err)
+			}
+
+			if docEx.Document.Mf.Lds1.Sod != nil || docEx.Document.Mf.Lds1.Dg1 != nil {
+				t.Fatalf("no LDS file expected to be read without secure messaging")
+			}
+		})
+	}
+}
+
+func TestPerformChipAuthenticationForEmptyDocument(t *testing.T) {
+	// note: nothing in the document suggests CA/AA are supported, so they will be silently skipped
+
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&PanicTransceiver{P: "will panic if called"})
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	var err error
+
+	err = performChipAuthentication(reader, state)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	if state.docEx.Session.ChipAuthErr != nil {
+		t.Fatalf("ChipAuth error NOT expected (err: %s)", state.docEx.Session.ChipAuthErr)
+	}
+
+	if state.docEx.Session.ChipAuthResult != nil {
+		t.Fatalf("ChipAuthResult NOT expected")
+	}
+
+	if state.docEx.Session.ActiveAuthErr != nil {
+		t.Fatalf("ActiveAuth error NOT expected (err: %s)", state.docEx.Session.ActiveAuthErr)
+	}
+
+	if state.docEx.Session.ActiveAuthResult != nil {
+		t.Fatalf("ActiveAuthResult NOT expected")
+	}
+}
+
+func TestPerformPassiveAuthentication(t *testing.T) {
+	var expCertChain [][]byte = [][]byte{
+		utils.HexToBytes("3082065c30820410a00302010202045fcdcc69304106092a864886f70d01010a3034a00f300d06096086480165030402010500a11c301a06092a864886f70d010108300d06096086480165030402010500a2030201203060310b30090603550406130253473121301f060355040a0c184d696e6973747279206f6620486f6d652041666661697273310c300a060355040b0c034943413120301e06035504030c1753696e6761706f72652050617373706f72742043412035301e170d3232303932373032333631325a170d3333303232373135303834315a305d310b30090603550406130253473121301f060355040a0c184d696e6973747279206f6620486f6d652041666661697273310c300a060355040b0c03494341311d301b06035504030c1453472044534331302032303232303932372d303130820122300d06092a864886f70d01010105000382010f003082010a0282010100ab3babce4f47aa14eed435ca172da236dc346ae818bf16ea5eb0ebd5dc865fff89a1f7b41e1d505681f1ff6b64088726ca334a35a7e8f47164c36a3d5a3a2f342bc99594615f28b205c8a4231d0ec189c3f1716f9d0f55d42d25cef87fe5241da271f05f8e26486b4e656f1db0f532d5873d0d8df27b2f46f008d7c360526c1143b9ca395cfa2dcf9ad0eb4435d107ffe5f7fdb3256fe003435b97e49522518e6a0431e1bdd5534b9184d0891cefa5e368930de14626beec73e7c08534b1c3d35db0319f50dac8e43a21546a9d2269d5c454cce6d4d3af5bdfec5cc44b74140103e5ff515e4f9f8b5424c73cb77773ce0a566b84a5051b82635edbb1110e70db0203010001a38201b7308201b3300e0603551d0f0101ff0404030207803015060767810801010602040a30080201003103130150301b0603551d1204143012a410300e310c300a06035504070c03534750301b0603551d1104143012a410300e310c300a06035504070c035347503081e20603551d1f0481da3081d7305ca05aa058862a68747470733a2f2f706b64646f776e6c6f6164312e6963616f2e696e742f43524c732f5347502e63726c862a68747470733a2f2f706b64646f776e6c6f6164322e6963616f2e696e742f43524c732f5347502e63726c3077a075a073a471306f310b30090603550406130253473121301f060355040a0c184d696e6973747279206f6620486f6d652041666661697273310c300a060355040b0c034943413120301e06035504030c1753696e6761706f72652050617373706f72742043412035310d300b06035504030c0443524c31302b0603551d1004243022800f32303232303932373032333631325a810f32303233303232373135303834315a301f0603551d2304183016801484cd5d8a477755058d4ec97e0d4992322be1c545301d0603551d0e0416041410274d05fe684e95baa3c265fe8a65cdbcc185f4304106092a864886f70d01010a3034a00f300d06096086480165030402010500a11c301a06092a864886f70d010108300d06096086480165030402010500a2030201200382020100a95576a7f29f4c1cc5e24314b0765e043d39562bced927f2ac1ece0d57a81ea2b6c106c75ef154d606ad06b00829651d139bb0f9bf3647e0c1eb3940f38c297f0617fbd0eb487e6247677374c727e750317437f93ee79aba5ecfca63bb92e900a74fd14a925e00780d41e47386d619b0185352f183a8a07132e86c4119f6ad804dd275eb7f64da170f3fd77a457e4330e2efb9ea7b1d06001aca7ffb0ab82c5ea3fc0d510e60d4f6a44dabcfd40682b9b44d07f30ca4c02dc8206422f52036a728babfc847cbc15d44b766412875e9797d08ade79b1f8ab61d44e7e4dfc583fe09fb6cfae10d953bcbecfb9073d2f94cf3ec94d987cc83bfae02e2cc723e8a49c08ef1407aa0429428cf48da18745785d29de8e38310dcd9f3b76028d25a7b9858d3500b51b694efbcd660216ef6766ca7685e6c0225dd5090dd2a370b96d3745983a4ff5b0704f6adb97489bdbe823049e21b9f6d514b448da18b1f98569ee75938598c0585cec7da852264dfca9715a201db1e46f56d8d33311fa056b3a61468e835ca444a029e59dfb235242588a9d1fa0fdc527656fffef18b0e1723346f77cf75929a30bcb0461cfce1608135fa62e056d61aa8a0baeb4e359b9be69aeb538144583454cf973bb7362e104bf55ef6dc6e69131f3380940e15e7256cfecaae812fb984540e79d83b1f466917508e46b51f6deb468f375901b4d79ceaedca"),
+		utils.HexToBytes("3082073e308204f2a003020102020458ed1ee3304106092a864886f70d01010a3034a00f300d06096086480165030402010500a11c301a06092a864886f70d010108300d06096086480165030402010500a2030201203060310b30090603550406130253473121301f060355040a0c184d696e6973747279206f6620486f6d652041666661697273310c300a060355040b0c034943413120301e06035504030c1753696e6761706f72652050617373706f72742043412034301e170d3230313231343033323234365a170d3332303431303136303030305a3060310b30090603550406130253473121301f060355040a0c184d696e6973747279206f6620486f6d652041666661697273310c300a060355040b0c034943413120301e06035504030c1753696e6761706f72652050617373706f7274204341203530820222300d06092a864886f70d01010105000382020f003082020a0282020100b687b2fa93ffce2c110051857a65fd68ce3960a260c462af3e9bfa6f269f5ab8965d38cb22ba7f35471ca4b33e7904e183c594d4b9e84c74c04821cf528c3fa83bb6a3f4c0c317e4c95a5acc5339b4c4dd9db8eceb64db29fb88f96525ebde38e48ebe40ffa95b842f16a721e5bae8327d9545e9dc0bd143df441f6f4ed672b1711c6b20e0d266a9866c50eb172ac5dd4530969038d955a7b87bc7656395ddd670c1392672eba4f05e9dc36b563ab3fba1bad9de0ff2df8b1deb562c0ccfe88579d7318e2a6342e6dba73b716c32c830a1f7476b36f80b2dad1f0ce27c9a00610cf4d7f213f35796fc6b26c336fef1db2143dc196c02fde859239dee0bdd459aacd0481ffef9eb1a6d9f52699d570289e3fd2da753195836b2fe51a827ff8ea497059faa496b36831e5554f8f306e835b086e0b7ad30afc1e55d6a15fc1036cf6b54042320747ab7d6d5fc86113937297227758c7cebf21f3827acce909026ceb4ab4d16e065e3bd82dab7ee40abaab58085c96c5f1d19bc16a94b23bf8c0572b7d88b8a4a21a0ae77a231b0bbdaf40d5205e33161a4d8b8722c308d6a565f34f38b50ff84bda8f9ee9f0e584ceac279aa337fbddb9c9b1069a7304955422da53ae35dd72ea2d7827864a698c0980a322b59ba6a4a00dbd115a2f663fafd89413b02f416130875c6bc8e3da4b8bb49c1b6ecfefc1fa2d965fc9e38abd47542030203010001a382019630820192300e0603551d0f0101ff04040302010630120603551d130101ff040830060101ff020100301b0603551d1104143012a410300e310c300a06035504070c03534750301b0603551d1204143012a410300e310c300a06035504070c03534750300d06076781080101060104020500301d0603551d0e0416041484cd5d8a477755058d4ec97e0d4992322be1c5453081e20603551d1f0481da3081d7305ca05aa058862a68747470733a2f2f706b64646f776e6c6f6164312e6963616f2e696e742f43524c732f5347502e63726c862a68747470733a2f2f706b64646f776e6c6f6164322e6963616f2e696e742f43524c732f5347502e63726c3077a075a073a471306f310b30090603550406130253473121301f060355040a0c184d696e6973747279206f6620486f6d652041666661697273310c300a060355040b0c034943413120301e06035504030c1753696e6761706f72652050617373706f72742043412034310d300b06035504030c0443524c31301f0603551d230418301680143a4d8de8fe2407a702bb9f7a320313098a2d4a8d304106092a864886f70d01010a3034a00f300d06096086480165030402010500a11c301a06092a864886f70d010108300d06096086480165030402010500a20302012003820201002c1e6f18243012bbfacbb221288f6ae183a002ab685cde0a88cedf8df3fe2db49ca5c095ff77db18be73a73caeea1354c904537b2a03ee3392f70c495e132425072c6d6486dde9ff8d7cb212f4223450c5d95ba65af751960a95f5b83d33afe29edd1bd03013bac1cda14153e7711a2c5f15d5bb705fbf7bf9e82c86194316acb206ea0296fec914adf4a974ceb836942f86f023e5f42dde194712742cf00f510671e4ea67c542e7b9411512f88b24b5f50a2e5f76fefb7f359bc25d2973105622fd15f1db595139d0ea180e2eb49339b42728d86b94b8a32e9efe0c38651f9a135eaf2797a7344038d4f9b7496386a76f4be504a8eafb773a1523a26b2c61fdf57cf09bd97a22845f64477d78e37636b5c370dff16bb13d43eeeea44d6ba0f73d869139b71c921ed04027349a02743883d107d8d06b354dd192a12bedebca30d3b050c1accf0b6323049b6147ceea9dc1a05dbc6aeb7489dbecb1ed889425e48c455b12c45dc277ef59c32944f1feefaf166d80b2886bd477177dc7a11c1bfe87b92c316808cedff831b4851adbded2cb0c8cb46361e6b187082ab57499a38f3e707e3160268e13f89bd40942fccfaba0677313ad6ec4012e6d3206f4ead57731dd1fca98c72143555f0416e4d080d8de8985af6542659ce82facdac3795c8edcb5849e3740e23cc788eac0a8cedb91aa7d9697d07f4ed3a0b98dc6b2135b89"),
+	}
+
+	// setup the CSCA trust store with the expected CSCA cert
+	var cscaTrustStore cms.GenericCertPool = cms.GenericCertPool{}
+	cscaTrustStore.Add(utils.HexToBytes("3082073e308204f2a003020102020458ed1ee3304106092a864886f70d01010a3034a00f300d06096086480165030402010500a11c301a06092a864886f70d010108300d06096086480165030402010500a2030201203060310b30090603550406130253473121301f060355040a0c184d696e6973747279206f6620486f6d652041666661697273310c300a060355040b0c034943413120301e06035504030c1753696e6761706f72652050617373706f72742043412034301e170d3230313231343033323234365a170d3332303431303136303030305a3060310b30090603550406130253473121301f060355040a0c184d696e6973747279206f6620486f6d652041666661697273310c300a060355040b0c034943413120301e06035504030c1753696e6761706f72652050617373706f7274204341203530820222300d06092a864886f70d01010105000382020f003082020a0282020100b687b2fa93ffce2c110051857a65fd68ce3960a260c462af3e9bfa6f269f5ab8965d38cb22ba7f35471ca4b33e7904e183c594d4b9e84c74c04821cf528c3fa83bb6a3f4c0c317e4c95a5acc5339b4c4dd9db8eceb64db29fb88f96525ebde38e48ebe40ffa95b842f16a721e5bae8327d9545e9dc0bd143df441f6f4ed672b1711c6b20e0d266a9866c50eb172ac5dd4530969038d955a7b87bc7656395ddd670c1392672eba4f05e9dc36b563ab3fba1bad9de0ff2df8b1deb562c0ccfe88579d7318e2a6342e6dba73b716c32c830a1f7476b36f80b2dad1f0ce27c9a00610cf4d7f213f35796fc6b26c336fef1db2143dc196c02fde859239dee0bdd459aacd0481ffef9eb1a6d9f52699d570289e3fd2da753195836b2fe51a827ff8ea497059faa496b36831e5554f8f306e835b086e0b7ad30afc1e55d6a15fc1036cf6b54042320747ab7d6d5fc86113937297227758c7cebf21f3827acce909026ceb4ab4d16e065e3bd82dab7ee40abaab58085c96c5f1d19bc16a94b23bf8c0572b7d88b8a4a21a0ae77a231b0bbdaf40d5205e33161a4d8b8722c308d6a565f34f38b50ff84bda8f9ee9f0e584ceac279aa337fbddb9c9b1069a7304955422da53ae35dd72ea2d7827864a698c0980a322b59ba6a4a00dbd115a2f663fafd89413b02f416130875c6bc8e3da4b8bb49c1b6ecfefc1fa2d965fc9e38abd47542030203010001a382019630820192300e0603551d0f0101ff04040302010630120603551d130101ff040830060101ff020100301b0603551d1104143012a410300e310c300a06035504070c03534750301b0603551d1204143012a410300e310c300a06035504070c03534750300d06076781080101060104020500301d0603551d0e0416041484cd5d8a477755058d4ec97e0d4992322be1c5453081e20603551d1f0481da3081d7305ca05aa058862a68747470733a2f2f706b64646f776e6c6f6164312e6963616f2e696e742f43524c732f5347502e63726c862a68747470733a2f2f706b64646f776e6c6f6164322e6963616f2e696e742f43524c732f5347502e63726c3077a075a073a471306f310b30090603550406130253473121301f060355040a0c184d696e6973747279206f6620486f6d652041666661697273310c300a060355040b0c034943413120301e06035504030c1753696e6761706f72652050617373706f72742043412034310d300b06035504030c0443524c31301f0603551d230418301680143a4d8de8fe2407a702bb9f7a320313098a2d4a8d304106092a864886f70d01010a3034a00f300d06096086480165030402010500a11c301a06092a864886f70d010108300d06096086480165030402010500a20302012003820201002c1e6f18243012bbfacbb221288f6ae183a002ab685cde0a88cedf8df3fe2db49ca5c095ff77db18be73a73caeea1354c904537b2a03ee3392f70c495e132425072c6d6486dde9ff8d7cb212f4223450c5d95ba65af751960a95f5b83d33afe29edd1bd03013bac1cda14153e7711a2c5f15d5bb705fbf7bf9e82c86194316acb206ea0296fec914adf4a974ceb836942f86f023e5f42dde194712742cf00f510671e4ea67c542e7b9411512f88b24b5f50a2e5f76fefb7f359bc25d2973105622fd15f1db595139d0ea180e2eb49339b42728d86b94b8a32e9efe0c38651f9a135eaf2797a7344038d4f9b7496386a76f4be504a8eafb773a1523a26b2c61fdf57cf09bd97a22845f64477d78e37636b5c370dff16bb13d43eeeea44d6ba0f73d869139b71c921ed04027349a02743883d107d8d06b354dd192a12bedebca30d3b050c1accf0b6323049b6147ceea9dc1a05dbc6aeb7489dbecb1ed889425e48c455b12c45dc277ef59c32944f1feefaf166d80b2886bd477177dc7a11c1bfe87b92c316808cedff831b4851adbded2cb0c8cb46361e6b187082ab57499a38f3e707e3160268e13f89bd40942fccfaba0677313ad6ec4012e6d3206f4ead57731dd1fca98c72143555f0416e4d080d8de8985af6542659ce82facdac3795c8edcb5849e3740e23cc788eac0a8cedb91aa7d9697d07f4ed3a0b98dc6b2135b89"))
+
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&PanicTransceiver{P: "will panic if called"})
+	var reader *Reader = NewReader(&status, nfc, &cscaTrustStore)
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	// valid SOD from SG passport
+	var sodBytes []byte = utils.HexToBytes("778209C5308209C106092A864886F70D010702A08209B2308209AE020103310D300B0609608648016503040201308201210606678108010101A0820115048201113082010D020101300B06096086480165030402013081EA302502010104208FA1F1B3F615AE683384A265EB321054AD974FEB90EC8A87311695996D80F61C302502010204202CC691A10F9F130DD092F36AFC6D04D1BB50386F1C757822AA7EEE93E340C06630250201030420DB17E0157E92A19D01492E87637D32CC3F7CA2D37B09E25063D4C787B25349183025020104042043E3EE196D699D5190F42E0FC28E83FB79784D4BD8F5FE78F39064B82A36CBF7302502010D0420ECE32CDFA98B532A9544AC359A10A510371D1C05BB766700948CB07719E1E3FB302502010E04209CDA75E7B4F6168E6586CCD175C0AAB3E90F47A68D68E922122937414A90622D300E1304303130381306303430303030A08206603082065C30820410A00302010202045FCDCC69304106092A864886F70D01010A3034A00F300D06096086480165030402010500A11C301A06092A864886F70D010108300D06096086480165030402010500A2030201203060310B30090603550406130253473121301F060355040A0C184D696E6973747279206F6620486F6D652041666661697273310C300A060355040B0C034943413120301E06035504030C1753696E6761706F72652050617373706F72742043412035301E170D3232303932373032333631325A170D3333303232373135303834315A305D310B30090603550406130253473121301F060355040A0C184D696E6973747279206F6620486F6D652041666661697273310C300A060355040B0C03494341311D301B06035504030C1453472044534331302032303232303932372D303130820122300D06092A864886F70D01010105000382010F003082010A0282010100AB3BABCE4F47AA14EED435CA172DA236DC346AE818BF16EA5EB0EBD5DC865FFF89A1F7B41E1D505681F1FF6B64088726CA334A35A7E8F47164C36A3D5A3A2F342BC99594615F28B205C8A4231D0EC189C3F1716F9D0F55D42D25CEF87FE5241DA271F05F8E26486B4E656F1DB0F532D5873D0D8DF27B2F46F008D7C360526C1143B9CA395CFA2DCF9AD0EB4435D107FFE5F7FDB3256FE003435B97E49522518E6A0431E1BDD5534B9184D0891CEFA5E368930DE14626BEEC73E7C08534B1C3D35DB0319F50DAC8E43A21546A9D2269D5C454CCE6D4D3AF5BDFEC5CC44B74140103E5FF515E4F9F8B5424C73CB77773CE0A566B84A5051B82635EDBB1110E70DB0203010001A38201B7308201B3300E0603551D0F0101FF0404030207803015060767810801010602040A30080201003103130150301B0603551D1204143012A410300E310C300A06035504070C03534750301B0603551D1104143012A410300E310C300A06035504070C035347503081E20603551D1F0481DA3081D7305CA05AA058862A68747470733A2F2F706B64646F776E6C6F6164312E6963616F2E696E742F43524C732F5347502E63726C862A68747470733A2F2F706B64646F776E6C6F6164322E6963616F2E696E742F43524C732F5347502E63726C3077A075A073A471306F310B30090603550406130253473121301F060355040A0C184D696E6973747279206F6620486F6D652041666661697273310C300A060355040B0C034943413120301E06035504030C1753696E6761706F72652050617373706F72742043412035310D300B06035504030C0443524C31302B0603551D1004243022800F32303232303932373032333631325A810F32303233303232373135303834315A301F0603551D2304183016801484CD5D8A477755058D4EC97E0D4992322BE1C545301D0603551D0E0416041410274D05FE684E95BAA3C265FE8A65CDBCC185F4304106092A864886F70D01010A3034A00F300D06096086480165030402010500A11C301A06092A864886F70D010108300D06096086480165030402010500A2030201200382020100A95576A7F29F4C1CC5E24314B0765E043D39562BCED927F2AC1ECE0D57A81EA2B6C106C75EF154D606AD06B00829651D139BB0F9BF3647E0C1EB3940F38C297F0617FBD0EB487E6247677374C727E750317437F93EE79ABA5ECFCA63BB92E900A74FD14A925E00780D41E47386D619B0185352F183A8A07132E86C4119F6AD804DD275EB7F64DA170F3FD77A457E4330E2EFB9EA7B1D06001ACA7FFB0AB82C5EA3FC0D510E60D4F6A44DABCFD40682B9B44D07F30CA4C02DC8206422F52036A728BABFC847CBC15D44B766412875E9797D08ADE79B1F8AB61D44E7E4DFC583FE09FB6CFAE10D953BCBECFB9073D2F94CF3EC94D987CC83BFAE02E2CC723E8A49C08EF1407AA0429428CF48DA18745785D29DE8E38310DCD9F3B76028D25A7B9858D3500B51B694EFBCD660216EF6766CA7685E6C0225DD5090DD2A370B96D3745983A4FF5B0704F6ADB97489BDBE823049E21B9F6D514B448DA18B1F98569EE75938598C0585CEC7DA852264DFCA9715A201DB1E46F56D8D33311FA056B3A61468E835CA444A029E59DFB235242588A9D1FA0FDC527656FFFEF18B0E1723346F77CF75929A30BCB0461CFCE1608135FA62E056D61AA8A0BAEB4E359B9BE69AEB538144583454CF973BB7362E104BF55EF6DC6E69131F3380940E15E7256CFECAAE812FB984540E79D83B1F466917508E46B51F6DEB468F375901B4D79CEAEDCA3182020F3082020B02010130683060310B30090603550406130253473121301F060355040A0C184D696E6973747279206F6620486F6D652041666661697273310C300A060355040B0C034943413120301E06035504030C1753696E6761706F72652050617373706F7274204341203502045FCDCC69300B0609608648016503040201A048301506092A864886F70D01090331080606678108010101302F06092A864886F70D01090431220420985BA4E3CF3921358F9D742C74B4946451D3099C4DC35DF338E7DC9994BDC27C304106092A864886F70D01010A3034A00F300D06096086480165030402010500A11C301A06092A864886F70D010108300D06096086480165030402010500A203020120048201005488B562ADB63391C274AF842DD58243266AABEA01C52FA24C93052796E1621EEC251740BC33241C4947A3D0F3A2CD9637F8BCCACA2D57D1AFB1164C96D4FEA242F271A265A9FA15E37BAC8D6829323CA3DCC21A169F37EF2628204A242D3F121A2A21B45471E5A71EDAC221D0258ED1DF132179734CC565F46DAD9959A7EA7FEB2BA4B92A3830E64E8FB45FDBC42759FFFF3CECB6C6FF3FAF71FB45E084309324DBB8D39DD1111A9E7681F64D14FEE679ECCB9B7A756174FC7CB49BDA3EF5FF678A1A35068CAE83B92A4C1B96097317E4ED14C43932EF62D916480E5A64D66DA7529D8291F15C5EF8B76286CEFD82A23D3502C5404ACC1C45F3AF3DCA7B8190")
+
+	var err error
+
+	state.docEx.Document.Mf.Lds1.Sod, err = document.NewSOD(sodBytes)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	err = performPassiveAuthentication(reader, state)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	if state.docEx.Session.PassiveAuthErr != nil {
+		t.Fatalf("PassiveAuth error NOT expected (err: %s)", state.docEx.Session.PassiveAuthErr)
+	}
+
+	if state.docEx.Session.PassiveAuthResult.Success != true {
+		t.Fatalf("Expected SUCCESS")
+	}
+
+	if !reflect.DeepEqual(
+		expCertChain,
+		state.docEx.Session.PassiveAuthResult.Sod.CertChain,
+	) {
+		t.Fatalf("CertChain differs to expected")
+	}
+}
+
+func TestPerformPassiveAuthenticationBadSignatureErr(t *testing.T) {
+	// as per 'TestPerformPassiveAuthentication', but with signature corrupted to trigger an error
+
+	// setup the CSCA trust store with the expected CSCA cert
+	var cscaTrustStore cms.GenericCertPool = cms.GenericCertPool{}
+	cscaTrustStore.Add(utils.HexToBytes("3082073e308204f2a003020102020458ed1ee3304106092a864886f70d01010a3034a00f300d06096086480165030402010500a11c301a06092a864886f70d010108300d06096086480165030402010500a2030201203060310b30090603550406130253473121301f060355040a0c184d696e6973747279206f6620486f6d652041666661697273310c300a060355040b0c034943413120301e06035504030c1753696e6761706f72652050617373706f72742043412034301e170d3230313231343033323234365a170d3332303431303136303030305a3060310b30090603550406130253473121301f060355040a0c184d696e6973747279206f6620486f6d652041666661697273310c300a060355040b0c034943413120301e06035504030c1753696e6761706f72652050617373706f7274204341203530820222300d06092a864886f70d01010105000382020f003082020a0282020100b687b2fa93ffce2c110051857a65fd68ce3960a260c462af3e9bfa6f269f5ab8965d38cb22ba7f35471ca4b33e7904e183c594d4b9e84c74c04821cf528c3fa83bb6a3f4c0c317e4c95a5acc5339b4c4dd9db8eceb64db29fb88f96525ebde38e48ebe40ffa95b842f16a721e5bae8327d9545e9dc0bd143df441f6f4ed672b1711c6b20e0d266a9866c50eb172ac5dd4530969038d955a7b87bc7656395ddd670c1392672eba4f05e9dc36b563ab3fba1bad9de0ff2df8b1deb562c0ccfe88579d7318e2a6342e6dba73b716c32c830a1f7476b36f80b2dad1f0ce27c9a00610cf4d7f213f35796fc6b26c336fef1db2143dc196c02fde859239dee0bdd459aacd0481ffef9eb1a6d9f52699d570289e3fd2da753195836b2fe51a827ff8ea497059faa496b36831e5554f8f306e835b086e0b7ad30afc1e55d6a15fc1036cf6b54042320747ab7d6d5fc86113937297227758c7cebf21f3827acce909026ceb4ab4d16e065e3bd82dab7ee40abaab58085c96c5f1d19bc16a94b23bf8c0572b7d88b8a4a21a0ae77a231b0bbdaf40d5205e33161a4d8b8722c308d6a565f34f38b50ff84bda8f9ee9f0e584ceac279aa337fbddb9c9b1069a7304955422da53ae35dd72ea2d7827864a698c0980a322b59ba6a4a00dbd115a2f663fafd89413b02f416130875c6bc8e3da4b8bb49c1b6ecfefc1fa2d965fc9e38abd47542030203010001a382019630820192300e0603551d0f0101ff04040302010630120603551d130101ff040830060101ff020100301b0603551d1104143012a410300e310c300a06035504070c03534750301b0603551d1204143012a410300e310c300a06035504070c03534750300d06076781080101060104020500301d0603551d0e0416041484cd5d8a477755058d4ec97e0d4992322be1c5453081e20603551d1f0481da3081d7305ca05aa058862a68747470733a2f2f706b64646f776e6c6f6164312e6963616f2e696e742f43524c732f5347502e63726c862a68747470733a2f2f706b64646f776e6c6f6164322e6963616f2e696e742f43524c732f5347502e63726c3077a075a073a471306f310b30090603550406130253473121301f060355040a0c184d696e6973747279206f6620486f6d652041666661697273310c300a060355040b0c034943413120301e06035504030c1753696e6761706f72652050617373706f72742043412034310d300b06035504030c0443524c31301f0603551d230418301680143a4d8de8fe2407a702bb9f7a320313098a2d4a8d304106092a864886f70d01010a3034a00f300d06096086480165030402010500a11c301a06092a864886f70d010108300d06096086480165030402010500a20302012003820201002c1e6f18243012bbfacbb221288f6ae183a002ab685cde0a88cedf8df3fe2db49ca5c095ff77db18be73a73caeea1354c904537b2a03ee3392f70c495e132425072c6d6486dde9ff8d7cb212f4223450c5d95ba65af751960a95f5b83d33afe29edd1bd03013bac1cda14153e7711a2c5f15d5bb705fbf7bf9e82c86194316acb206ea0296fec914adf4a974ceb836942f86f023e5f42dde194712742cf00f510671e4ea67c542e7b9411512f88b24b5f50a2e5f76fefb7f359bc25d2973105622fd15f1db595139d0ea180e2eb49339b42728d86b94b8a32e9efe0c38651f9a135eaf2797a7344038d4f9b7496386a76f4be504a8eafb773a1523a26b2c61fdf57cf09bd97a22845f64477d78e37636b5c370dff16bb13d43eeeea44d6ba0f73d869139b71c921ed04027349a02743883d107d8d06b354dd192a12bedebca30d3b050c1accf0b6323049b6147ceea9dc1a05dbc6aeb7489dbecb1ed889425e48c455b12c45dc277ef59c32944f1feefaf166d80b2886bd477177dc7a11c1bfe87b92c316808cedff831b4851adbded2cb0c8cb46361e6b187082ab57499a38f3e707e3160268e13f89bd40942fccfaba0677313ad6ec4012e6d3206f4ead57731dd1fca98c72143555f0416e4d080d8de8985af6542659ce82facdac3795c8edcb5849e3740e23cc788eac0a8cedb91aa7d9697d07f4ed3a0b98dc6b2135b89"))
+
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&PanicTransceiver{P: "will panic if called"})
+	var reader *Reader = NewReader(&status, nfc, &cscaTrustStore)
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	// valid SOD from SG passport
+	var sodBytes []byte = utils.HexToBytes("778209C5308209C106092A864886F70D010702A08209B2308209AE020103310D300B0609608648016503040201308201210606678108010101A0820115048201113082010D020101300B06096086480165030402013081EA302502010104208FA1F1B3F615AE683384A265EB321054AD974FEB90EC8A87311695996D80F61C302502010204202CC691A10F9F130DD092F36AFC6D04D1BB50386F1C757822AA7EEE93E340C06630250201030420DB17E0157E92A19D01492E87637D32CC3F7CA2D37B09E25063D4C787B25349183025020104042043E3EE196D699D5190F42E0FC28E83FB79784D4BD8F5FE78F39064B82A36CBF7302502010D0420ECE32CDFA98B532A9544AC359A10A510371D1C05BB766700948CB07719E1E3FB302502010E04209CDA75E7B4F6168E6586CCD175C0AAB3E90F47A68D68E922122937414A90622D300E1304303130381306303430303030A08206603082065C30820410A00302010202045FCDCC69304106092A864886F70D01010A3034A00F300D06096086480165030402010500A11C301A06092A864886F70D010108300D06096086480165030402010500A2030201203060310B30090603550406130253473121301F060355040A0C184D696E6973747279206F6620486F6D652041666661697273310C300A060355040B0C034943413120301E06035504030C1753696E6761706F72652050617373706F72742043412035301E170D3232303932373032333631325A170D3333303232373135303834315A305D310B30090603550406130253473121301F060355040A0C184D696E6973747279206F6620486F6D652041666661697273310C300A060355040B0C03494341311D301B06035504030C1453472044534331302032303232303932372D303130820122300D06092A864886F70D01010105000382010F003082010A0282010100AB3BABCE4F47AA14EED435CA172DA236DC346AE818BF16EA5EB0EBD5DC865FFF89A1F7B41E1D505681F1FF6B64088726CA334A35A7E8F47164C36A3D5A3A2F342BC99594615F28B205C8A4231D0EC189C3F1716F9D0F55D42D25CEF87FE5241DA271F05F8E26486B4E656F1DB0F532D5873D0D8DF27B2F46F008D7C360526C1143B9CA395CFA2DCF9AD0EB4435D107FFE5F7FDB3256FE003435B97E49522518E6A0431E1BDD5534B9184D0891CEFA5E368930DE14626BEEC73E7C08534B1C3D35DB0319F50DAC8E43A21546A9D2269D5C454CCE6D4D3AF5BDFEC5CC44B74140103E5FF515E4F9F8B5424C73CB77773CE0A566B84A5051B82635EDBB1110E70DB0203010001A38201B7308201B3300E0603551D0F0101FF0404030207803015060767810801010602040A30080201003103130150301B0603551D1204143012A410300E310C300A06035504070C03534750301B0603551D1104143012A410300E310C300A06035504070C035347503081E20603551D1F0481DA3081D7305CA05AA058862A68747470733A2F2F706B64646F776E6C6F6164312E6963616F2E696E742F43524C732F5347502E63726C862A68747470733A2F2F706B64646F776E6C6F6164322E6963616F2E696E742F43524C732F5347502E63726C3077A075A073A471306F310B30090603550406130253473121301F060355040A0C184D696E6973747279206F6620486F6D652041666661697273310C300A060355040B0C034943413120301E06035504030C1753696E6761706F72652050617373706F72742043412035310D300B06035504030C0443524C31302B0603551D1004243022800F32303232303932373032333631325A810F32303233303232373135303834315A301F0603551D2304183016801484CD5D8A477755058D4EC97E0D4992322BE1C545301D0603551D0E0416041410274D05FE684E95BAA3C265FE8A65CDBCC185F4304106092A864886F70D01010A3034A00F300D06096086480165030402010500A11C301A06092A864886F70D010108300D06096086480165030402010500A2030201200382020100A95576A7F29F4C1CC5E24314B0765E043D39562BCED927F2AC1ECE0D57A81EA2B6C106C75EF154D606AD06B00829651D139BB0F9BF3647E0C1EB3940F38C297F0617FBD0EB487E6247677374C727E750317437F93EE79ABA5ECFCA63BB92E900A74FD14A925E00780D41E47386D619B0185352F183A8A07132E86C4119F6AD804DD275EB7F64DA170F3FD77A457E4330E2EFB9EA7B1D06001ACA7FFB0AB82C5EA3FC0D510E60D4F6A44DABCFD40682B9B44D07F30CA4C02DC8206422F52036A728BABFC847CBC15D44B766412875E9797D08ADE79B1F8AB61D44E7E4DFC583FE09FB6CFAE10D953BCBECFB9073D2F94CF3EC94D987CC83BFAE02E2CC723E8A49C08EF1407AA0429428CF48DA18745785D29DE8E38310DCD9F3B76028D25A7B9858D3500B51B694EFBCD660216EF6766CA7685E6C0225DD5090DD2A370B96D3745983A4FF5B0704F6ADB97489BDBE823049E21B9F6D514B448DA18B1F98569EE75938598C0585CEC7DA852264DFCA9715A201DB1E46F56D8D33311FA056B3A61468E835CA444A029E59DFB235242588A9D1FA0FDC527656FFFEF18B0E1723346F77CF75929A30BCB0461CFCE1608135FA62E056D61AA8A0BAEB4E359B9BE69AEB538144583454CF973BB7362E104BF55EF6DC6E69131F3380940E15E7256CFECAAE812FB984540E79D83B1F466917508E46B51F6DEB468F375901B4D79CEAEDCA3182020F3082020B02010130683060310B30090603550406130253473121301F060355040A0C184D696E6973747279206F6620486F6D652041666661697273310C300A060355040B0C034943413120301E06035504030C1753696E6761706F72652050617373706F7274204341203502045FCDCC69300B0609608648016503040201A048301506092A864886F70D01090331080606678108010101302F06092A864886F70D01090431220420985BA4E3CF3921358F9D742C74B4946451D3099C4DC35DF338E7DC9994BDC27C304106092A864886F70D01010A3034A00F300D06096086480165030402010500A11C301A06092A864886F70D010108300D06096086480165030402010500A203020120048201005488B562ADB63391C274AF842DD58243266AABEA01C52FA24C93052796E1621EEC251740BC33241C4947A3D0F3A2CD9637F8BCCACA2D57D1AFB1164C96D4FEA242F271A265A9FA15E37BAC8D6829323CA3DCC21A169F37EF2628204A242D3F121A2A21B45471E5A71EDAC221D0258ED1DF132179734CC565F46DAD9959A7EA7FEB2BA4B92A3830E64E8FB45FDBC42759FFFF3CECB6C6FF3FAF71FB45E084309324DBB8D39DD1111A9E7681F64D14FEE679ECCB9B7A756174FC7CB49BDA3EF5FF678A1A35068CAE83B92A4C1B96097317E4ED14C43932EF62D916480E5A64D66DA7529D8291F15C5EF8B76286CEFD82A23D3502C5404ACC1C45F3AF3DCA7B8190")
+
+	// ** CORRUPT THE SIGNATURE ** flip the bits on the last byte
+	sodBytes[len(sodBytes)-1] ^= 0xff
+
+	var err error
+
+	state.docEx.Document.Mf.Lds1.Sod, err = document.NewSOD(sodBytes)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	err = performPassiveAuthentication(reader, state)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	if state.docEx.Session.PassiveAuthErr == nil {
+		t.Fatalf("PassiveAuth error expected")
+	}
+
+	if state.docEx.Session.PassiveAuthResult.Success != false {
+		t.Fatalf("Expected FAILURE")
+	}
+}
+
+func TestVerifyDocumentEmptyDocErr(t *testing.T) {
+	// note: empty document will fail verification, but the step itself is soft-fail -
+	// the error is recorded on the session, not returned (see Session.DocumentVerifyErr)
+
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&PanicTransceiver{P: "will panic if called"})
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var password *password.Password = password.NewPasswordNil()
+	var state *ReaderState = NewReaderState(nil, nil, password)
+
+	var err error
+
+	err = verifyDocument(reader, state)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	if state.docEx.Session.DocumentVerifyErr == nil {
+		t.Fatalf("expected DocumentVerifyErr to be set")
+	}
+}
+
+type PanicTransceiver struct {
+	P any
+}
+
+func (t *PanicTransceiver) Transceive(cla, ins, p1, p2 int, data []byte, le int, rapdu []byte) []byte {
+	panic(t.P)
+}
+
+func TestReadDocumentTransceiverPanicIsHandled(t *testing.T) {
+	cases := []struct {
+		name  string
+		panic any
+	}{
+		{"panic:string", "Transceiver that always panics"},
+		{"panic:error", fmt.Errorf("Transceiver that always panics")},
+		{"panic:other", []byte{1, 2, 3, 4, 5}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var status MockStatus
+			var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&PanicTransceiver{P: tc.panic})
+			reader := NewReader(&status, nfc, EmptyCscaTrustStore(t))
+			pass := password.NewPasswordCan("123456")
+
+			_, _, err := reader.ReadDocument(pass, nil, nil)
+			if err == nil {
+				t.Fatalf("expected error")
+			}
+		})
+	}
+}
+
+func TestRunSteps(t *testing.T) {
+	called := 0
+
+	step := func(r *Reader, s *ReaderState) error {
+		called++
+		return nil
+	}
+
+	err := runSteps(&Reader{}, &ReaderState{}, step, step, step)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	// Ensure steps were executed
+	if called != 3 {
+		t.Fatalf("expected 3 steps to run, got %d", called)
+	}
+}
+
+func TestRunStepsError(t *testing.T) {
+	expectedErr := errors.New("step failed")
+
+	called := 0
+
+	step1 := func(r *Reader, s *ReaderState) error {
+		called++
+		return nil
+	}
+
+	step2 := func(r *Reader, s *ReaderState) error {
+		called++
+		return expectedErr
+	}
+
+	step3 := func(r *Reader, s *ReaderState) error {
+		called++
+		return nil // should never be called
+	}
+
+	err := runSteps(&Reader{}, &ReaderState{}, step1, step2, step3)
+
+	if err == nil {
+		t.Fatalf("expected error, got nil")
+	}
+
+	// Verify wrapping
+	if !errors.Is(err, expectedErr) {
+		t.Fatalf("expected wrapped error to contain %v, got %v", expectedErr, err)
+	}
+
+	// Optional: verify prefix
+	if got := err.Error(); got != "[runSteps] error: step failed" {
+		t.Fatalf("unexpected error message: %s", got)
+	}
+
+	// Ensure step3 was NOT executed
+	if called != 2 {
+		t.Fatalf("expected 2 steps to run, got %d", called)
+	}
+}
+
+// Regression test for a heap-corruption crash observed under concurrent use:
+// a shared Reader's fields (skipPace/skipImages/aaChallenge) were written by
+// the configuration methods while ReadDocument read them from another
+// goroutine, unsynchronised. Run with `go test -race` to confirm the mutex
+// added to Reader closes the race - without it, this reliably trips the race
+// detector (and, in production, can corrupt the Go heap).
+func TestReaderConcurrentAccess(t *testing.T) {
+	var status MockStatus
+	var nfc *iso7816.NfcSession = iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: utils.HexToBytes("6A82")}) // 6A82: file not found
+	var reader *Reader = NewReader(&status, nfc, EmptyCscaTrustStore(t))
+	var pass *password.Password = password.NewPasswordNil()
+
+	var wg sync.WaitGroup
+	for i := 0; i < 20; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			reader.SkipPace()
+			reader.SkipImages()
+			_, _ = reader.WithAAChallenge(make([]byte, 8))
+			_, _, _ = reader.ReadDocument(pass, nil, nil) // expected to fail fast (file not found)
+		}()
+	}
+	wg.Wait()
+}
+
+func trustedState(t *testing.T) *ReaderState {
+	t.Helper()
+	state := NewReaderState(nil, nil, password.NewPasswordNil())
+	state.docEx.Session.PassiveAuthResult = &document.PassiveAuthResult{Success: true, CardSec: &document.PassiveAuth{}}
+	return state
+}
+
+func requireAuthenticReader(t *testing.T, transceiver iso7816.Transceiver) *Reader {
+	t.Helper()
+	var status MockStatus
+	reader := NewReader(&status, iso7816.NewNfcSession(transceiver), EmptyCscaTrustStore(t))
+	reader.RequireAuthenticDocument()
+	return reader
+}
+
+func TestRequireAuthenticDocumentDefaultOff(t *testing.T) {
+	var status MockStatus
+	reader := NewReader(&status, iso7816.NewNfcSession(&iso7816.MockTransceiver{}), EmptyCscaTrustStore(t))
+	state := NewReaderState(nil, nil, password.NewPasswordNil())
+	state.docEx.Session.ActiveAuthErr = errors.New("AA failed")
+
+	if err := checkAuthenticDocument(reader, state); err != nil {
+		t.Fatalf("unexpected error with RequireAuthenticDocument unset: %s", err)
+	}
+}
+
+func TestRequireAuthenticDocumentChipRejectsAuth(t *testing.T) {
+	// ISO 7816-4 error status words an (emulated) chip may answer AA INTERNAL AUTHENTICATE
+	// or CA MSE:Set AT with (see #525).
+	statusWords := []string{"6300", "6700", "6800", "6900", "6982", "6A00", "6A80", "6A88", "6B00", "6C00", "6E00", "6F00", "6FFF"}
+
+	protocols := []struct {
+		name  string
+		strip func(doc *document.Document)
+	}{
+		{"AA", func(doc *document.Document) { doc.Mf.Lds1.Dg14 = nil }},
+		{"CA", func(doc *document.Document) { doc.Mf.Lds1.Dg15 = nil }},
+		{"AA+CA", func(_ *document.Document) {}},
+	}
+
+	for _, p := range protocols {
+		for _, sw := range statusWords {
+			t.Run(p.name+"/"+sw, func(t *testing.T) {
+				reader := requireAuthenticReader(t, &iso7816.StaticTransceiver{RApdu: utils.HexToBytes(sw)})
+				state := trustedState(t)
+
+				doc, err := document.SampleDocument()
+				if err != nil {
+					t.Fatalf("SampleDocument error: %s", err)
+				}
+				p.strip(doc)
+				state.docEx.Document = *doc
+
+				if err := performChipAuthentication(reader, state); err != nil {
+					t.Fatalf("unexpected performChipAuthentication error: %s", err)
+				}
+
+				err = checkAuthenticDocument(reader, state)
+				if !errors.Is(err, ErrDocumentNotAuthentic) {
+					t.Fatalf("expected ErrDocumentNotAuthentic, got: %v", err)
+				}
+				session := state.docEx.Session
+				for _, protoErr := range []error{session.ActiveAuthErr, session.ChipAuthErr} {
+					if protoErr != nil && !errors.Is(err, protoErr) {
+						t.Fatalf("error does not wrap protocol error %q: %s", protoErr, err)
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestCheckAuthenticDocument(t *testing.T) {
+	aaErr := errors.New("AA failed")
+	caErr := errors.New("CA failed")
+	paceErr := errors.New("PACE-CAM failed")
+	paErr := errors.New("PA failed")
+	verifyErr := errors.New("Document.Verify failed")
+
+	testCases := []struct {
+		name    string
+		setup   func(s *document.Session)
+		wantErr []error // nil: expect success
+	}{
+		{
+			name:  "no chip authentication offered",
+			setup: func(_ *document.Session) {},
+		},
+		{
+			name: "AA succeeds",
+			setup: func(s *document.Session) {
+				s.ActiveAuthResult = &document.ActiveAuthResult{Success: true}
+			},
+		},
+		{
+			name: "AA fails but CA succeeds",
+			setup: func(s *document.Session) {
+				s.ActiveAuthResult, s.ActiveAuthErr = &document.ActiveAuthResult{Success: false}, aaErr
+				s.ChipAuthResult = &document.ChipAuthResult{Success: true}
+			},
+		},
+		{
+			name: "PACE-CAM succeeds but AA fails",
+			setup: func(s *document.Session) {
+				s.PaceCamResult = &document.PaceCamResult{Success: true}
+				s.ActiveAuthResult, s.ActiveAuthErr = &document.ActiveAuthResult{Success: false}, aaErr
+			},
+		},
+		{
+			name: "AA fails",
+			setup: func(s *document.Session) {
+				s.ActiveAuthResult, s.ActiveAuthErr = &document.ActiveAuthResult{Success: false}, aaErr
+			},
+			wantErr: []error{ErrDocumentNotAuthentic, aaErr},
+		},
+		{
+			name: "AA and CA fail",
+			setup: func(s *document.Session) {
+				s.ActiveAuthResult, s.ActiveAuthErr = &document.ActiveAuthResult{Success: false}, aaErr
+				s.ChipAuthResult, s.ChipAuthErr = &document.ChipAuthResult{Success: false}, caErr
+			},
+			wantErr: []error{ErrDocumentNotAuthentic, aaErr, caErr},
+		},
+		{
+			name: "AA unsuccessful without error",
+			setup: func(s *document.Session) {
+				s.ActiveAuthResult = &document.ActiveAuthResult{Success: false}
+			},
+			wantErr: []error{ErrDocumentNotAuthentic},
+		},
+		{
+			name: "PACE-CAM succeeds but CardSecurity not verified",
+			setup: func(s *document.Session) {
+				s.PassiveAuthResult.CardSec = nil
+				s.PaceCamResult = &document.PaceCamResult{Success: true}
+			},
+			wantErr: []error{ErrDocumentNotAuthentic},
+		},
+		{
+			name: "PACE-CAM error under BAC fallback",
+			setup: func(s *document.Session) {
+				s.PaceResult = &document.PaceResult{Oid: oid.OidPaceEcdhCamAesCbcCmac128}
+				s.PaceErr = paceErr
+			},
+			wantErr: []error{ErrDocumentNotAuthentic, paceErr},
+		},
+		{
+			name: "PACE-GM error is not a chip authentication attempt",
+			setup: func(s *document.Session) {
+				s.PaceResult = &document.PaceResult{Oid: oid.OidPaceEcdhGmAesCbcCmac128}
+				s.PaceErr = paceErr
+			},
+		},
+		{
+			name: "PACE unsupported locally is not a chip authentication attempt",
+			setup: func(s *document.Session) {
+				s.PaceResult = &document.PaceResult{}
+				s.PaceErr = fmt.Errorf("selectPaceConfig: %w", pace.ErrPACEUnsupportedLocally)
+			},
+		},
+		{
+			name: "passive authentication fails",
+			setup: func(s *document.Session) {
+				s.PassiveAuthResult, s.PassiveAuthErr = &document.PassiveAuthResult{Success: false}, paErr
+				s.ActiveAuthResult = &document.ActiveAuthResult{Success: true}
+			},
+			wantErr: []error{ErrDocumentNotAuthentic, paErr},
+		},
+		{
+			name: "passive authentication not performed",
+			setup: func(s *document.Session) {
+				s.PassiveAuthResult = nil
+			},
+			wantErr: []error{ErrDocumentNotAuthentic},
+		},
+		{
+			name: "Document.Verify fails",
+			setup: func(s *document.Session) {
+				s.DocumentVerifyErr = verifyErr
+			},
+			wantErr: []error{ErrDocumentNotAuthentic, verifyErr},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			reader := requireAuthenticReader(t, &PanicTransceiver{P: "no APDUs expected"})
+			state := trustedState(t)
+			tc.setup(&state.docEx.Session)
+
+			err := checkAuthenticDocument(reader, state)
+			if tc.wantErr == nil {
+				if err != nil {
+					t.Fatalf("unexpected error: %s", err)
+				}
+				return
+			}
+			for _, want := range tc.wantErr {
+				if !errors.Is(err, want) {
+					t.Fatalf("expected error wrapping %q, got: %v", want, err)
+				}
+			}
+		})
+	}
+}
+
+// bacChip is a test chip that completes BAC (9303p11 4.3) for one MRZ and then answers every command
+// under 3DES secure messaging, passing the unwrapped command to an inner chip that answers in plain.
+// A command that is not SM-wrapped, or whose MAC does not verify, is refused with 6988 once BAC has
+// completed, so a read that goes through this chip end to end proves it ran under secure messaging.
+type bacChip struct {
+	t     *testing.T
+	inner iso7816.Transceiver
+
+	kEnc, kMac []byte // BAC keys derived from the MRZ
+	rndIc      []byte
+	kIc        []byte
+
+	ksEnc, ksMac []byte // session keys, set once EXTERNAL AUTHENTICATE succeeds
+	ssc          []byte
+}
+
+var _ iso7816.Transceiver = (*bacChip)(nil)
+
+func newBacChip(t *testing.T, pass *password.Password, inner iso7816.Transceiver) *bacChip {
+	t.Helper()
+
+	key, err := pass.Key()
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+	seed := key[0:16]
+
+	return &bacChip{
+		t:     t,
+		inner: inner,
+		kEnc:  cryptoutils.KDF(seed, cryptoutils.KDF_COUNTER_KSENC, cryptoutils.TDES, 112),
+		kMac:  cryptoutils.KDF(seed, cryptoutils.KDF_COUNTER_KSMAC, cryptoutils.TDES, 112),
+		rndIc: utils.HexToBytes("4608F91988702212"),
+		kIc:   utils.HexToBytes("0B4F80323EB3191CB04970CB4052790B"),
+	}
+}
+
+func (chip *bacChip) Transceive(cla int, ins int, p1 int, p2 int, data []byte, le int, encodedData []byte) []byte {
+	if chip.ksEnc == nil {
+		switch ins {
+		case int(iso7816.INS_GET_CHALLENGE):
+			return append(bytes.Clone(chip.rndIc), 0x90, 0x00)
+		case int(iso7816.INS_EXTERNAL_AUTHENTICATE):
+			return chip.externalAuthenticate(data)
+		}
+		return chip.inner.Transceive(cla, ins, p1, p2, data, le, encodedData)
+	}
+
+	return chip.smTransceive(cla, ins, p1, p2, data)
+}
+
+func (chip *bacChip) tdes(key, data []byte, encrypt bool) []byte {
+	block, err := cryptoutils.CipherForKey(cryptoutils.TDES, key)
+	if err != nil {
+		chip.t.Errorf("test chip: CipherForKey error: %s", err)
+		return nil
+	}
+	out, err := cryptoutils.CryptCBC(block, make([]byte, cryptoutils.DES_BLOCK_SIZE_BYTES), data, encrypt)
+	if err != nil {
+		chip.t.Errorf("test chip: CryptCBC error: %s", err)
+		return nil
+	}
+	return out
+}
+
+func (chip *bacChip) mac(key, data []byte) []byte {
+	out, err := cryptoutils.ISO9797RetailMacDes(key, cryptoutils.ISO9797Method2Pad(data, cryptoutils.DES_BLOCK_SIZE_BYTES))
+	if err != nil {
+		chip.t.Errorf("test chip: ISO9797RetailMacDes error: %s", err)
+		return nil
+	}
+	return out
+}
+
+func (chip *bacChip) externalAuthenticate(data []byte) []byte {
+	if len(data) != 40 {
+		return utils.HexToBytes("6700")
+	}
+
+	eIfd, mIfd := data[0:32], data[32:40]
+	if !bytes.Equal(chip.mac(chip.kMac, eIfd), mIfd) {
+		return utils.HexToBytes("6300")
+	}
+
+	s := chip.tdes(chip.kEnc, eIfd, false)
+	if len(s) != 32 || !bytes.Equal(s[8:16], chip.rndIc) {
+		return utils.HexToBytes("6300")
+	}
+	rndIfd, kIfd := s[0:8], s[16:32]
+
+	r := make([]byte, 0, 32)
+	r = append(r, chip.rndIc...)
+	r = append(r, rndIfd...)
+	r = append(r, chip.kIc...)
+	eIc := chip.tdes(chip.kEnc, r, true)
+	mIc := chip.mac(chip.kMac, eIc)
+
+	seed := utils.XorBytes(kIfd, chip.kIc)
+	chip.ksEnc = cryptoutils.KDF(seed, cryptoutils.KDF_COUNTER_KSENC, cryptoutils.TDES, 112)
+	chip.ksMac = cryptoutils.KDF(seed, cryptoutils.KDF_COUNTER_KSMAC, cryptoutils.TDES, 112)
+	chip.ssc = append(bytes.Clone(chip.rndIc[4:8]), rndIfd[4:8]...)
+
+	out := append(eIc, mIc...)
+	return append(out, 0x90, 0x00)
+}
+
+func (chip *bacChip) sscIncrement() {
+	for i := len(chip.ssc) - 1; i >= 0; i-- {
+		chip.ssc[i]++
+		if chip.ssc[i] != 0 {
+			return
+		}
+	}
+}
+
+func (chip *bacChip) smTransceive(cla int, ins int, p1 int, p2 int, data []byte) []byte {
+	const rApduSmDataObjectsMissing = "6988"
+
+	if cla&0x0C != 0x0C {
+		return utils.HexToBytes(rApduSmDataObjectsMissing)
+	}
+
+	nodes, err := tlv.Decode(data)
+	if err != nil {
+		return utils.HexToBytes(rApduSmDataObjectsMissing)
+	}
+
+	do87 := nodes.NodeByTag(0x87)
+	do97 := nodes.NodeByTag(0x97)
+	do8E := nodes.NodeByTag(0x8E)
+	if !do8E.IsValidNode() {
+		return utils.HexToBytes(rApduSmDataObjectsMissing)
+	}
+
+	// command MAC: SSC || padded header || DO87 || DO97
+	chip.sscIncrement()
+	macData := bytes.Clone(chip.ssc)
+	macData = append(macData, cryptoutils.ISO9797Method2Pad([]byte{byte(cla), byte(ins), byte(p1), byte(p2)}, cryptoutils.DES_BLOCK_SIZE_BYTES)...)
+	macData = append(macData, do87.Encode()...)
+	macData = append(macData, do97.Encode()...)
+	if !bytes.Equal(chip.mac(chip.ksMac, macData), do8E.Value()) {
+		return utils.HexToBytes(rApduSmDataObjectsMissing)
+	}
+
+	var plain []byte
+	if do87.IsValidNode() {
+		value := do87.Value()
+		if len(value) < 1 || value[0] != 0x01 {
+			return utils.HexToBytes(rApduSmDataObjectsMissing)
+		}
+		if plain, err = cryptoutils.ISO9797Method2Unpad(chip.tdes(chip.ksEnc, value[1:], false)); err != nil {
+			return utils.HexToBytes(rApduSmDataObjectsMissing)
+		}
+	}
+
+	le := 0
+	if do97.IsValidNode() {
+		for _, b := range do97.Value() {
+			le = (le << 8) | int(b)
+		}
+		if le == 0 {
+			le = 256
+			if len(do97.Value()) > 1 {
+				le = 65536
+			}
+		}
+	}
+
+	rsp := chip.inner.Transceive(cla&^0x0C, ins, p1, p2, plain, le, nil)
+	if len(rsp) < 2 {
+		return []byte{0x6F, 0x00}
+	}
+	rData, sw := rsp[:len(rsp)-2], rsp[len(rsp)-2:]
+
+	// response: [DO87] DO99 DO8E, MAC over SSC || DO87 || DO99
+	chip.sscIncrement()
+	out := &tlv.TlvNodes{}
+	if len(rData) > 0 {
+		encrypted := chip.tdes(chip.ksEnc, cryptoutils.ISO9797Method2Pad(rData, cryptoutils.DES_BLOCK_SIZE_BYTES), true)
+		out.AddNode(tlv.NewTlvSimpleNode(tlv.TlvTag(0x87), append([]byte{0x01}, encrypted...)))
+	}
+	out.AddNode(tlv.NewTlvSimpleNode(tlv.TlvTag(0x99), bytes.Clone(sw)))
+	out.AddNode(tlv.NewTlvSimpleNode(tlv.TlvTag(0x8E), chip.mac(chip.ksMac, append(bytes.Clone(chip.ssc), out.Encode()...))))
+
+	return append(out.Encode(), sw...)
+}
+
+// filesTransceiver is a plain chip that serves a set of EFs by file id: SELECT succeeds for the MF,
+// the MRTD AID and those files, READ BINARY returns slices of the selected file, and anything else
+// (e.g. BAC or PACE) is answered as unsupported. Enough for a read to run all of its steps without
+// a card.
+type filesTransceiver struct {
+	files    map[uint16][]byte
+	selected []byte
+}
+
+var _ iso7816.Transceiver = (*filesTransceiver)(nil)
+
+func (transceiver *filesTransceiver) Transceive(_ int, ins int, p1 int, p2 int, data []byte, le int, _ []byte) []byte {
+	switch {
+	case ins == int(iso7816.INS_SELECT) && p1 == 0x02: // select EF
+		transceiver.selected = nil
+		if len(data) != 2 {
+			return utils.HexToBytes("6A82")
+		}
+		fileData, ok := transceiver.files[binary.BigEndian.Uint16(data)]
+		if !ok {
+			return utils.HexToBytes("6A82")
+		}
+		transceiver.selected = fileData
+		return utils.HexToBytes("9000")
+
+	case ins == int(iso7816.INS_SELECT): // select MF / AID
+		return utils.HexToBytes("9000")
+
+	case ins == int(iso7816.INS_READ_BINARY):
+		if transceiver.selected == nil {
+			return utils.HexToBytes("6A82")
+		}
+		offset := (p1 * 256) + p2
+		if offset > len(transceiver.selected) {
+			return utils.HexToBytes("6B00")
+		}
+		end := min(offset+le, len(transceiver.selected))
+		return append(bytes.Clone(transceiver.selected[offset:end]), 0x90, 0x00)
+	}
+
+	return utils.HexToBytes("6D00")
+}

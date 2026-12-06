@@ -1,0 +1,7 @@
+public final class io/github/alvaroq/nfcdocumentreader/photo/FaceImageBitmapKt {
+	public static final field DEFAULT_MAX_FACE_IMAGE_PIXELS I
+	public static final fun decodeBitmap (Lio/github/alvaroq/nfcdocumentreader/FaceImage;)Landroid/graphics/Bitmap;
+	public static final fun decodeBitmap (Lio/github/alvaroq/nfcdocumentreader/FaceImage;I)Landroid/graphics/Bitmap;
+	public static synthetic fun decodeBitmap$default (Lio/github/alvaroq/nfcdocumentreader/FaceImage;IILjava/lang/Object;)Landroid/graphics/Bitmap;
+}
+

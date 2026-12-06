@@ -1,0 +1,139 @@
+package tlv
+
+import (
+	"bytes"
+	"testing"
+
+	"github.com/gmrtd/gmrtd/utils"
+)
+
+func TestDecode(t *testing.T) {
+	inp := utils.HexToBytes("61085f1f050123456789")
+	out, err := Decode(inp)
+
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+
+	act := out.NodeByTag(0x61).NodeByTag(0x5f1f).Value()
+
+	exp := utils.HexToBytes("0123456789")
+
+	if !bytes.Equal(exp, act) {
+		t.Errorf("TLV Decode error (Exp:%x, Act:%x)", exp, act)
+	}
+}
+
+func TestDecodeIndefinteLength(t *testing.T) {
+	inp := utils.HexToBytes("61805f1f0501234567890000")
+	out, err := Decode(inp)
+
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+
+	act := out.NodeByTag(0x61).NodeByTag(0x5f1f).Value()
+
+	exp := utils.HexToBytes("0123456789")
+
+	if !bytes.Equal(exp, act) {
+		t.Errorf("TLV Decode error (Exp:%x, Act:%x)", exp, act)
+	}
+}
+
+func TestDecodeErrors(t *testing.T) {
+	testCases := []struct {
+		data []byte
+	}{
+		{
+			// less data than expected
+			data: utils.HexToBytes("61095f1f050123456789"),
+			//						  || should be 08
+		},
+		{
+			// less data than expected.. normal node not composite
+			data: utils.HexToBytes("61085f1f060123456789"),
+			//						  		|| should be 05
+		},
+		{
+			// tag but no length/data
+			data: utils.HexToBytes("61"),
+			//						|| tag only, missing length/data
+		},
+		{
+			// indefinite length with normal tag (but only allowed for composites)
+			data: utils.HexToBytes("61085f1f8001234567890000"),
+			//						  		|| indefinite-length not allowed unless composite tag
+		},
+		{
+			// indefinite length, but contains a normal node with less data than expected
+			data: utils.HexToBytes("61805f1f110000"),
+			//                              || less data than expected (x11, but really x00)
+		},
+	}
+	for _, tc := range testCases {
+		_, err := Decode(tc.data)
+		if err == nil {
+			t.Errorf("Expected error")
+		}
+	}
+}
+
+func TestDecodeExceedsMaxDepth(t *testing.T) {
+	// Build a deeply nested constructed TLV that exceeds maxDecodeDepth.
+	// Each level: tag 0x61 (constructed) + indefinite length (0x80) ... terminated by 0x0000
+	depth := maxDecodeDepth + 1
+	var buf []byte
+	for i := 0; i < depth; i++ {
+		buf = append(buf, 0x61, 0x80) // constructed tag + indefinite length
+	}
+	// innermost primitive
+	buf = append(buf, 0x01, 0x01, 0xFF)
+	// close all indefinite-length levels
+	for i := 0; i < depth; i++ {
+		buf = append(buf, 0x00, 0x00)
+	}
+
+	_, err := Decode(buf)
+	if err == nil {
+		t.Errorf("Expected depth-exceeded error")
+	}
+}
+
+func TestDecodeExceedsMaxNodes(t *testing.T) {
+	// Build a flat TLV with more than maxDecodeNodes primitive nodes.
+	count := maxDecodeNodes + 1
+	buf := make([]byte, 0, count*3)
+	for i := 0; i < count; i++ {
+		buf = append(buf, 0x01, 0x01, 0xFF) // tag=0x01, len=1, value=0xFF
+	}
+
+	_, err := Decode(buf)
+	if err == nil {
+		t.Errorf("Expected node-count-exceeded error")
+	}
+}
+
+func TestDecodeHugeLengthDoesNotOverAllocate(t *testing.T) {
+	// Evil TLV: tag 0x01, long-form length claiming ~4GB, but no actual value bytes.
+	// Found by fuzzing (FuzzDecode): before the fix, the declared length was passed
+	// straight to make([]byte, length) without checking how much data was actually
+	// available, so a ~7 byte input could force a multi-GB allocation attempt.
+	inp := utils.HexToBytes("0184FFFFFFFF")
+
+	_, err := Decode(inp)
+	if err == nil {
+		t.Errorf("Expected error for length exceeding available data")
+	}
+}
+
+func TestMustDecodeErrors(t *testing.T) {
+	// No need to check whether `recover()` is nil. Just turn off the panic.
+	defer func() { _ = recover() }()
+
+	// less data than expected
+	_ = MustDecode(utils.HexToBytes("61095f1f050123456789"))
+	//						           || should be 08
+
+	t.Errorf("should have panicked")
+}

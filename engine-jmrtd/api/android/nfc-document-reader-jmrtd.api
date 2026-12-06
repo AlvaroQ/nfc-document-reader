@@ -1,0 +1,10 @@
+public final class io/github/alvaroq/nfcdocumentreader/jmrtd/JmrtdDocumentReaderKt {
+	public static final fun JmrtdDocumentReader (Landroid/app/Activity;)Lio/github/alvaroq/nfcdocumentreader/DocumentReader;
+}
+
+public final class io/github/alvaroq/nfcdocumentreader/jmrtd/JmrtdEngine : io/github/alvaroq/nfcdocumentreader/engine/ReaderEngine {
+	public fun <init> ()V
+	public fun getName ()Ljava/lang/String;
+	public fun read (Lio/github/alvaroq/nfcdocumentreader/engine/EngineRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+

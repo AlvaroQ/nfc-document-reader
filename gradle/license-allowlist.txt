@@ -1,0 +1,92 @@
+# Reviewed dependencies: `group:name licence` (SPDX). `group:*` covers a group.
+# A dependency missing here, or listed under a licence the module does not
+# accept, fails `./gradlew check` (task checkDependencyLicenses).
+org.jetbrains.kotlin:*          Apache-2.0
+org.jetbrains.kotlinx:*         Apache-2.0
+org.jetbrains:annotations       Apache-2.0
+org.bouncycastle:*              MIT
+# Photo artifact only: JPEG 2000 decoding (OpenJPEG inside, also BSD-2-Clause).
+io.github.michaldvorak-gemalto:jp2-android BSD-2-Clause
+androidx.annotation:*           Apache-2.0
+# JMRTD engine artifact only (the core accepts no LGPL).
+org.jmrtd:jmrtd                 LGPL-3.0-or-later
+net.sf.scuba:scuba-smartcards   LGPL-3.0-or-later
+org.ejbca.cvc:cert-cvc          LGPL-2.1-only
+# Consumer app (app/shared) only: Compose Multiplatform and the AndroidX libraries it uses.
+androidx.activity:*             Apache-2.0
+androidx.arch.core:*            Apache-2.0
+androidx.autofill:*             Apache-2.0
+androidx.collection:*           Apache-2.0
+androidx.compose.animation:*    Apache-2.0
+androidx.compose.foundation:*   Apache-2.0
+androidx.compose.material:*     Apache-2.0
+androidx.compose.material3:*    Apache-2.0
+androidx.compose.runtime:*      Apache-2.0
+androidx.compose.ui:*           Apache-2.0
+androidx.concurrent:*           Apache-2.0
+androidx.core:*                 Apache-2.0
+androidx.customview:*           Apache-2.0
+androidx.emoji2:*               Apache-2.0
+androidx.graphics:*             Apache-2.0
+androidx.interpolator:*         Apache-2.0
+androidx.lifecycle:*            Apache-2.0
+androidx.navigationevent:*      Apache-2.0
+androidx.profileinstaller:*     Apache-2.0
+androidx.savedstate:*           Apache-2.0
+androidx.startup:*              Apache-2.0
+androidx.tracing:*              Apache-2.0
+androidx.versionedparcelable:*  Apache-2.0
+androidx.window:*               Apache-2.0
+org.jetbrains.androidx.lifecycle:* Apache-2.0
+org.jetbrains.androidx.navigationevent:* Apache-2.0
+org.jetbrains.androidx.savedstate:* Apache-2.0
+org.jetbrains.compose.animation:* Apache-2.0
+org.jetbrains.compose.annotation-internal:* Apache-2.0
+org.jetbrains.compose.collection-internal:* Apache-2.0
+org.jetbrains.compose.foundation:* Apache-2.0
+org.jetbrains.compose.material:* Apache-2.0
+org.jetbrains.compose.material3:* Apache-2.0
+org.jetbrains.compose.runtime:* Apache-2.0
+org.jetbrains.compose.ui:*      Apache-2.0
+org.jetbrains.skiko:*           Apache-2.0
+com.google.guava:listenablefuture Apache-2.0
+org.jspecify:jspecify           Apache-2.0
+# Camera reading in the consumer app (app/shared) only. Licences as declared in each POM.
+androidx.appcompat:*            Apache-2.0
+androidx.camera:*               Apache-2.0
+androidx.camera.featurecombinationquery:* Apache-2.0
+androidx.camera.viewfinder:*    Apache-2.0
+androidx.cursoradapter:*        Apache-2.0
+androidx.drawerlayout:*         Apache-2.0
+androidx.exifinterface:*        Apache-2.0
+androidx.fragment:*             Apache-2.0
+androidx.loader:*               Apache-2.0
+androidx.media3:*               Apache-2.0
+androidx.resourceinspection:*   Apache-2.0
+androidx.vectordrawable:*       Apache-2.0
+androidx.viewpager:*            Apache-2.0
+com.google.android.datatransport:* Apache-2.0
+com.google.firebase:*           Apache-2.0
+com.google.guava:failureaccess  Apache-2.0
+com.google.guava:guava          Apache-2.0
+com.google.code.findbugs:jsr305 Apache-2.0
+com.google.errorprone:error_prone_annotations Apache-2.0
+com.google.j2objc:j2objc-annotations Apache-2.0
+com.google.auto.value:auto-value-annotations Apache-2.0
+com.google.dagger:dagger        Apache-2.0
+jakarta.inject:jakarta.inject-api Apache-2.0
+javax.inject:javax.inject       Apache-2.0
+org.checkerframework:checker-qual MIT
+# Not open-source licences: Google's terms. Only the consumer app's check accepts these
+# (CheckDependencyLicenses.APP); the published modules reject them. See app/README.md.
+com.google.android.gms:play-services-base      Android-SDK-License
+com.google.android.gms:play-services-basement  Android-SDK-License
+com.google.android.gms:play-services-tasks     Android-SDK-License
+com.google.android.odml:image   Android-SDK-License
+com.google.android.gms:play-services-mlkit-text-recognition        ML-Kit-Terms-of-Service
+com.google.android.gms:play-services-mlkit-text-recognition-common ML-Kit-Terms-of-Service
+com.google.mlkit:common         ML-Kit-Terms-of-Service
+com.google.mlkit:text-recognition ML-Kit-Terms-of-Service
+com.google.mlkit:text-recognition-bundled-common ML-Kit-Terms-of-Service
+com.google.mlkit:vision-common  ML-Kit-Terms-of-Service
+com.google.mlkit:vision-interfaces ML-Kit-Terms-of-Service

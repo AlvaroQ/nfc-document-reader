@@ -1,0 +1,1194 @@
+package chipauth
+
+import (
+	"bytes"
+	"crypto/elliptic"
+	"encoding/asn1"
+	"fmt"
+	"github.com/gmrtd/gmrtd/internal/testlog"
+	"log"
+	"math/big"
+	"reflect"
+	"testing"
+
+	"github.com/gmrtd/gmrtd/cryptoutils"
+	"github.com/gmrtd/gmrtd/document"
+	"github.com/gmrtd/gmrtd/iso7816"
+	"github.com/gmrtd/gmrtd/oid"
+	"github.com/gmrtd/gmrtd/utils"
+)
+
+func TestChipEmptyDoc(t *testing.T) {
+	// for an empty document, we expect Chip-Auth to silently ignore without any error
+	// - this includes cases where there is insufficient data to perform CA (e.g. missing DG14)
+	var doc document.Document
+
+	nfc := iso7816.NewNfcSession(&iso7816.StaticTransceiver{})
+
+	ca := NewChipAuth(nfc, &doc)
+
+	result, err := ca.DoChipAuth()
+
+	if err != nil {
+		t.Errorf("unexpected error: %s", err)
+	}
+
+	if result != nil {
+		t.Errorf("unexpected result")
+	}
+}
+
+func TestCaAdvertised(t *testing.T) {
+	testCases := []struct {
+		document  document.Document
+		expResult bool
+	}{
+		{
+			// false: missing DG14
+			document:  document.Document{},
+			expResult: false,
+		},
+		{
+			// false: DG14, but missing CA Info/PubKey
+			document: func() document.Document {
+				doc := document.Document{}
+				err := doc.NewDG(14, utils.HexToBytes("6E1631143012060A04007F0007020204020402010202010D"))
+				if err != nil {
+					log.Panicf("Unexpected error: %s", err)
+				}
+				return doc
+			}(),
+			expResult: false,
+		},
+		{
+			// true: nominal case
+			document: func() document.Document {
+				doc := document.Document{}
+				err := doc.NewDG(14, utils.HexToBytes("6E82017E3182017A300D060804007F0007020202020101300F060A04007F000702020302020201013012060A04007F0007020204020202010202010D30820142060904007F000702020102308201333081EC06072A8648CE3D02013081E0020101302C06072A8648CE3D0101022100A9FB57DBA1EEA9BC3E660A909D838D726E3BF623D52620282013481D1F6E5377304404207D5A0975FC2C3057EEF67530417AFFE7FB8055C126DC5C6CE94A4B44F330B5D9042026DC5C6CE94A4B44F330B5D9BBD77CBF958416295CF7E1CE6BCCDC18FF8C07B60441048BD2AEB9CB7E57CB2C4B482FFC81B7AFB9DE27E1E3BD23C23A4453BD9ACE3262547EF835C3DAC4FD97F8461A14611DC9C27745132DED8E545C1D54C72F046997022100A9FB57DBA1EEA9BC3E660A909D838D718C397AA3B561A6F7901E0E82974856A7020101034200041983917269AC877C0B61544C2C022000D2A5ABA723E2D80141E648B40911DC3459761F27480E4B57181A53D8FE1190EA86C939AC14363178CAFFC621F0F905C3"))
+				if err != nil {
+					log.Panicf("Unexpected error: %s", err)
+				}
+				return doc
+			}(),
+			expResult: true,
+		},
+		{
+			// true: missing CAInfo, but PubKey present (e.g. infer use-case for some old passports)
+			document: func() document.Document {
+				doc := document.Document{}
+				err := doc.NewDG(14, utils.HexToBytes("6E82015E3182015A30820142060904007F000702020102308201333081EC06072A8648CE3D02013081E0020101302C06072A8648CE3D0101022100FFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF30440420FFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFC04205AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B0441046B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C2964FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5022100FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551020101034200048367FC170D90AD53A28C6526A9C7EC4F5C59C4F7F5D992583F951A1654B4D1D6332163A33D82CBF245154887A8812ED9A55C15AD9D5C5C463851875BBA9AEABD3012060A04007F0007020204020402010202010C"))
+				if err != nil {
+					log.Panicf("Unexpected error: %s", err)
+				}
+				return doc
+			}(),
+			expResult: true,
+		},
+	}
+	for i, tc := range testCases {
+		t.Run(fmt.Sprintf("case_%d", i), func(t *testing.T) {
+
+			result := caAdvertised(&tc.document)
+
+			if result != tc.expResult {
+				t.Errorf("Result differs to expected (act:%t, exp:%t)", result, tc.expResult)
+			}
+		})
+	}
+}
+
+func TestResolveCAInfo(t *testing.T) {
+	testCases := []struct {
+		secInfos       *document.SecurityInfos
+		expError       bool
+		expCaInfo      *document.ChipAuthenticationInfo
+		expCaAlgInfo   *CaAlgorithmInfo
+		expAlgInferred bool
+	}{
+		{
+			// error: empty security-infos, so nothing to resolve
+			secInfos:       &document.SecurityInfos{},
+			expError:       true,
+			expCaInfo:      nil,
+			expCaAlgInfo:   nil,
+			expAlgInferred: false,
+		},
+		{
+			// success: CAInfo - without KeyId
+			secInfos: func() *document.SecurityInfos {
+				secInfos, err := document.DecodeSecurityInfos(utils.HexToBytes("3111300F060A04007F00070202030202020101"))
+				if err != nil {
+					log.Panicf("Unexpected error: %s", err)
+				}
+				return secInfos
+			}(),
+			expError:       false,
+			expCaInfo:      &document.ChipAuthenticationInfo{Raw: utils.HexToBytes("300F060A04007F00070202030202020101"), Protocol: asn1.ObjectIdentifier{0, 4, 0, 127, 0, 7, 2, 2, 3, 2, 2}, Version: 1},
+			expCaAlgInfo:   &CaAlgorithmInfo{targetOid: oid.OidPkEcdh, cipherAlg: 2, keySizeBits: 128, weighting: 2128},
+			expAlgInferred: false,
+		},
+		{
+			// error: CAInfo - without KeyId - but with INVALID Protocol
+			secInfos: func() *document.SecurityInfos {
+				var secInfos document.SecurityInfos
+
+				secInfos.ChipAuthInfos = append(secInfos.ChipAuthInfos,
+					document.ChipAuthenticationInfo{Raw: utils.HexToBytes("300F060A04007F00070202030202000101"), Protocol: asn1.ObjectIdentifier{0, 4, 0, 127, 0, 7, 2, 2, 3, 2, 0}, Version: 1})
+
+				return &secInfos
+			}(),
+			expError:       true,
+			expCaInfo:      nil,
+			expCaAlgInfo:   nil,
+			expAlgInferred: false,
+		},
+		{
+			// success: CAInfo - with KeyId
+			secInfos: func() *document.SecurityInfos {
+				secInfos, err := document.DecodeSecurityInfos(utils.HexToBytes("31153013060A04007F00070202030202020101020200C3"))
+				if err != nil {
+					log.Panicf("Unexpected error: %s", err)
+				}
+				return secInfos
+			}(),
+			expError:       false,
+			expCaInfo:      &document.ChipAuthenticationInfo{Raw: utils.HexToBytes("3013060A04007F00070202030202020101020200C3"), Protocol: asn1.ObjectIdentifier{0, 4, 0, 127, 0, 7, 2, 2, 3, 2, 2}, Version: 1, KeyId: big.NewInt(195)},
+			expCaAlgInfo:   &CaAlgorithmInfo{targetOid: oid.OidPkEcdh, cipherAlg: 2, keySizeBits: 128, weighting: 2128},
+			expAlgInferred: false,
+		},
+		{
+			// success: infer CA from key
+			secInfos: func() *document.SecurityInfos {
+				secInfos, err := document.DecodeSecurityInfos(utils.HexToBytes("3182015A30820142060904007F000702020102308201333081EC06072A8648CE3D02013081E0020101302C06072A8648CE3D0101022100FFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF30440420FFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFC04205AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B0441046B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C2964FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5022100FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551020101034200048367FC170D90AD53A28C6526A9C7EC4F5C59C4F7F5D992583F951A1654B4D1D6332163A33D82CBF245154887A8812ED9A55C15AD9D5C5C463851875BBA9AEABD3012060A04007F0007020204020402010202010C"))
+				if err != nil {
+					log.Panicf("Unexpected error: %s", err)
+				}
+				return secInfos
+			}(),
+			expError:       false,
+			expCaInfo:      &document.ChipAuthenticationInfo{Protocol: oid.OidCaEcdh3DesCbcCbc, Version: 1},
+			expCaAlgInfo:   &CaAlgorithmInfo{targetOid: oid.OidPkEcdh, cipherAlg: 1, keySizeBits: 112, weighting: 2112},
+			expAlgInferred: true,
+		},
+		{
+			// error: infer CA from key - but with INVALID key protocol
+			secInfos: func() *document.SecurityInfos {
+				secInfos, err := document.DecodeSecurityInfos(utils.HexToBytes("3182015A30820142060904007F000702020102308201333081EC06072A8648CE3D02013081E0020101302C06072A8648CE3D0101022100FFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF30440420FFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFC04205AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B0441046B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C2964FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5022100FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551020101034200048367FC170D90AD53A28C6526A9C7EC4F5C59C4F7F5D992583F951A1654B4D1D6332163A33D82CBF245154887A8812ED9A55C15AD9D5C5C463851875BBA9AEABD3012060A04007F0007020204020402010202010C"))
+				if err != nil {
+					log.Panicf("Unexpected error: %s", err)
+				}
+				// corrupt the protocol
+				secInfos.ChipAuthPubKeyInfos[0].Protocol = oid.OidIcao
+				return secInfos
+			}(),
+			expError:       true,
+			expCaInfo:      nil,
+			expCaAlgInfo:   nil,
+			expAlgInferred: false,
+		},
+	}
+	for i, tc := range testCases {
+		t.Run(fmt.Sprintf("case_%d", i), func(t *testing.T) {
+			caInfo, caAlgInfo, algInferred, err := resolveCAInfo(tc.secInfos)
+
+			if !tc.expError {
+				// error NOT expected
+				if err != nil {
+					t.Errorf("unexpected error: %s", err)
+				}
+			} else {
+				// error expected
+				if err == nil {
+					t.Errorf("expected error")
+				}
+			}
+
+			if !reflect.DeepEqual(caInfo, tc.expCaInfo) {
+				t.Errorf("caInfo differs to expected (act:%+v, exp:%+v)", caInfo, tc.expCaInfo)
+			}
+
+			if !reflect.DeepEqual(caAlgInfo, tc.expCaAlgInfo) {
+				t.Errorf("caAlgInfo differs to expected (act:%+v, exp:%+v)", caAlgInfo, tc.expCaAlgInfo)
+			}
+
+			if algInferred != tc.expAlgInferred {
+				t.Errorf("algInferred differs to expected (act:%t, exp:%t)", algInferred, tc.expAlgInferred)
+			}
+		})
+	}
+}
+
+func TestChipAuthAT(t *testing.T) {
+	logs := testlog.CaptureDebug(t)
+
+	// CA test extracted from actual session with AT passport
+	// 		DG14 CA entry         : 0.4.0.127.0.7.2.2.3.2.2 (id-CA-ECDH-AES-CBC-CMAC-128)
+	//		DG14 Public Key params: Specified curve for 'brainpoolP256r1'
+	//
+	// NB no key-id is specified
+
+	dg14bytes := utils.HexToBytes("6E82017E3182017A300D060804007F0007020202020101300F060A04007F000702020302020201013012060A04007F0007020204020202010202010D30820142060904007F000702020102308201333081EC06072A8648CE3D02013081E0020101302C06072A8648CE3D0101022100A9FB57DBA1EEA9BC3E660A909D838D726E3BF623D52620282013481D1F6E5377304404207D5A0975FC2C3057EEF67530417AFFE7FB8055C126DC5C6CE94A4B44F330B5D9042026DC5C6CE94A4B44F330B5D9BBD77CBF958416295CF7E1CE6BCCDC18FF8C07B60441048BD2AEB9CB7E57CB2C4B482FFC81B7AFB9DE27E1E3BD23C23A4453BD9ACE3262547EF835C3DAC4FD97F8461A14611DC9C27745132DED8E545C1D54C72F046997022100A9FB57DBA1EEA9BC3E660A909D838D718C397AA3B561A6F7901E0E82974856A7020101034200041983917269AC877C0B61544C2C022000D2A5ABA723E2D80141E648B40911DC3459761F27480E4B57181A53D8FE1190EA86C939AC14363178CAFFC621F0F905C3")
+
+	var err error
+	var doc *document.Document = &document.Document{}
+
+	err = doc.NewDG(14, dg14bytes)
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+
+	var nfc *iso7816.NfcSession
+	{
+		var transceiver *iso7816.MockTransceiver = new(iso7816.MockTransceiver)
+
+		// MSE:Set AT
+		transceiver.AddReqRsp("0C2241A41D8711015D8F69B1EA365CCE4304970DB12421F38E085340D338128085E700", "990290008E083F5136E82A6C34779000")
+		// General Authenticate
+		transceiver.AddReqRsp("0C860000608751019E18F1BA79D805379752BB560EB70AAC3CE3BC5AFE2FDD4AEB325CA8B578B4A93B9F66A5DF40005F8E878535251D33DD974AAF77FB858773E5799FA9DC1034E89B1150EC7F0BB3DB4BF37A1B9EA4458A9701008E089D204D950C0B95DB00", "8711010B0A5DFFC7432DE4DEB604291377A05B990290008E08B3384A1F5D1579739000")
+		// Select EF (DG14)
+		transceiver.AddReqRsp("0CA4020C1D8711011B2EE500E84960DF7F37AFE7ADFF53838E084500F3B43E192A5700", "990290008E0803C4B125B4218CEF9000")
+
+		nfc = iso7816.NewNfcSession(transceiver)
+	}
+
+	// setup SM (and SSC)
+	sm, err := iso7816.NewSecureMessaging(cryptoutils.AES, utils.HexToBytes("524170DE3419B7AF2F23E45AD6EF9595"), utils.HexToBytes("97893F5FDC29A5C13A924FE7D8ED44FD"))
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+
+	err = sm.SetSSC(utils.HexToBytes("000000000000000000000000000000F0"))
+	if err != nil {
+		t.Fatalf("Unexpected error: %s", err)
+	}
+
+	nfc.SetSecureMessaging(sm)
+
+	// setup static EC keys for test
+	getTestKeyGenEc := func() func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+		var idx int
+		return func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+			switch idx {
+			case 0:
+				keypair = cryptoutils.NewEcKeypair(
+					utils.HexToBytes("80EBAFC8A51BECD4D90BB640EE38C9FD5C12748D28AAA37096B98C4533C4F5F5"),
+					utils.HexToBytes("4827C781BE1AC7A00B351214FD783AC76D99E831A6316C8FD6DE7BD96CFA31DA"),
+					utils.HexToBytes("06B6B57BA380789729F4A028212A768C49BF5F97D98B1DB12BEEC1A1CD324FB2"))
+			default:
+				t.Fatalf("Invalid key-gen index (idx:%1d)", idx)
+			}
+			idx++
+			return keypair
+		}
+	}
+
+	chipAuth := NewChipAuth(nfc, doc)
+
+	chipAuth.keyGeneratorEc = getTestKeyGenEc()
+
+	var result *document.ChipAuthResult
+
+	result, err = chipAuth.DoChipAuth()
+	testlog.AssertNoSecrets(t, logs.String(), map[string]string{
+		"terminal private key": "80EBAFC8A51BECD4D90BB640EE38C9FD5C12748D28AAA37096B98C4533C4F5F5",
+		"previous ksEnc":       "524170DE3419B7AF2F23E45AD6EF9595",
+		"previous ksMac":       "97893F5FDC29A5C13A924FE7D8ED44FD",
+		"ksEnc":                "C8E27260EFD3F318D18C080CBF11C7E6",
+		"ksMac":                "A942190365204A21409EB28B52BF9160",
+	})
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+
+	var expResult *document.ChipAuthResult = &document.ChipAuthResult{
+		Success: true,
+		Evidence: &document.ChipAuthEvidence{
+			TermPri:    utils.HexToBytes("80EBAFC8A51BECD4D90BB640EE38C9FD5C12748D28AAA37096B98C4533C4F5F5"),
+			TermPubKey: utils.HexToBytes("044827C781BE1AC7A00B351214FD783AC76D99E831A6316C8FD6DE7BD96CFA31DA06B6B57BA380789729F4A028212A768C49BF5F97D98B1DB12BEEC1A1CD324FB2"),
+			SmRapdu:    utils.HexToBytes("990290008E0803C4B125B4218CEF9000"),
+			SmSsc:      utils.HexToBytes("00000000000000000000000000000002"),
+		},
+	}
+
+	if !reflect.DeepEqual(result, expResult) {
+		t.Fatalf("Result differs to expected")
+	}
+
+	// verify that evidence can be independently verified
+	verifyResult, err := VerifyEvidence(doc, result.Evidence)
+	if err != nil {
+		t.Errorf("VerifyEvidence unexpected error: %s", err)
+	}
+	if verifyResult == nil || !verifyResult.Success {
+		t.Errorf("VerifyEvidence expected success")
+	}
+
+	var smExp *iso7816.SecureMessaging
+	{
+		smExp, err = iso7816.NewSecureMessaging(cryptoutils.AES, utils.HexToBytes("C8E27260EFD3F318D18C080CBF11C7E6"), utils.HexToBytes("A942190365204A21409EB28B52BF9160"))
+		if err != nil {
+			t.Errorf("Unable to setup smExp")
+		}
+
+		err = smExp.SetSSC(utils.HexToBytes("00000000000000000000000000000002"))
+		if err != nil {
+			t.Fatalf("Unexpected error: %s", err)
+		}
+	}
+
+	// verify the post Secure-Messaging state (as this truly indicates whether it worked)
+	var smAct *iso7816.SecureMessaging = nfc.SM().(*iso7816.SecureMessaging)
+	if !smExp.Equal(*smAct) {
+		t.Errorf("SM (Post) state differs to expected")
+	}
+}
+
+func TestChipAuthDE(t *testing.T) {
+	// CA test extracted from actual session with AT passport
+	// 		DG14 CA entry         : 0.4.0.127.0.7.2.2.3.2.2 (id-CA-ECDH-AES-CBC-CMAC-128)
+	//		DG14 Public Key params: Specified curve for 'brainpoolP256r1'
+	//
+	// NB key-id is specified - so public-key needs to be matching also using key-id
+
+	dg14bytes := utils.HexToBytes("6E82019A31820196300D060804007F00070202020201013012060A04007F0007020204020202010202010D3012060A04007F0007020204060202010202010D3013060A04007F00070202030202020101020200C330820146060904007F000702020102308201333081EC06072A8648CE3D02013081E0020101302C06072A8648CE3D0101022100A9FB57DBA1EEA9BC3E660A909D838D726E3BF623D52620282013481D1F6E5377304404207D5A0975FC2C3057EEF67530417AFFE7FB8055C126DC5C6CE94A4B44F330B5D9042026DC5C6CE94A4B44F330B5D9BBD77CBF958416295CF7E1CE6BCCDC18FF8C07B60441048BD2AEB9CB7E57CB2C4B482FFC81B7AFB9DE27E1E3BD23C23A4453BD9ACE3262547EF835C3DAC4FD97F8461A14611DC9C27745132DED8E545C1D54C72F046997022100A9FB57DBA1EEA9BC3E660A909D838D718C397AA3B561A6F7901E0E82974856A7020101034200047036BC5D0BCF31913B59103BB6F2C0C98C99EF4C19B9517340B76BFE4EE2194C76C3F3314E021D4B092DB5A32AB7D6E297F2FBEAE45AA28DEFC4DA750FEAD54E020200C3")
+
+	var err error
+	var doc *document.Document = &document.Document{}
+
+	err = doc.NewDG(14, dg14bytes)
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+
+	var nfc *iso7816.NfcSession
+	{
+		var transceiver *iso7816.MockTransceiver = new(iso7816.MockTransceiver)
+
+		// MSE:Set AT
+		transceiver.AddReqRsp("0C2241A41D871101980953D37F67558690045D78A853B18A8E08929767A2CEF172E200", "990290008E08FC873EBB62219C8A9000")
+		// General Authenticate
+		transceiver.AddReqRsp("0C8600006087510161912C367A6322D24AA1D4522DC47A7345369257672DF1D1163D506EB6489395D8083FAD393A394297CE8703C42F22C864C1F4C8E70EE1CF9B497ACF6579190D90F36CF9E16FE2149FF57247285D9E1E9701008E08A1D7A16EFBFD932C00", "87110123E7159AC9B0EF92CE1F6755B89697E3990290008E088972F1595E1508C29000")
+		// Select EF (DG14)
+		transceiver.AddReqRsp("0CA4020C1D871101FAD37EADBCDE7E6A0833035A9FFF5B708E0836560BBCE1FECD5F00", "990290008E0829D0E1EBBB61BE7A9000")
+
+		nfc = iso7816.NewNfcSession(transceiver)
+	}
+
+	// setup SM (and SSC)
+	sm, err := iso7816.NewSecureMessaging(cryptoutils.AES, utils.HexToBytes("CC86415F2ED7E8FD663B754265695AE1"), utils.HexToBytes("581E84B8EE06C4D3EEE30461498D7FB3"))
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+
+	err = sm.SetSSC(utils.HexToBytes("000000000000000000000000000000BA"))
+	if err != nil {
+		t.Fatalf("Unexpected error: %s", err)
+	}
+
+	nfc.SetSecureMessaging(sm)
+
+	// setup static EC keys for test
+	getTestKeyGenEc := func() func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+		var idx int
+		return func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+			switch idx {
+			case 0:
+				keypair = cryptoutils.NewEcKeypair(
+					utils.HexToBytes("84A5145885678EE9307C28C52736896267511203B7B8009C5FE27ABCBAECDCAA"),
+					utils.HexToBytes("897FA47C895D35949A8DB8F776A62D775BDF764A1AA1BDC2D8FC96CD5C2E80E3"),
+					utils.HexToBytes("9F631C67E84364DCF85F5C9F8CE79A752071896819A0D510CF9701652486817C"))
+			default:
+				t.Fatalf("Invalid key-gen index (idx:%1d)", idx)
+			}
+			idx++
+			return keypair
+		}
+	}
+
+	chipAuth := NewChipAuth(nfc, doc)
+
+	chipAuth.keyGeneratorEc = getTestKeyGenEc()
+
+	var result *document.ChipAuthResult
+
+	result, err = chipAuth.DoChipAuth()
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+
+	var expResult *document.ChipAuthResult = &document.ChipAuthResult{
+		Success: true,
+		Evidence: &document.ChipAuthEvidence{
+			TermPri:    utils.HexToBytes("84a5145885678ee9307c28c52736896267511203b7b8009c5fe27abcbaecdcaa"),
+			TermPubKey: utils.HexToBytes("04897fa47c895d35949a8db8f776a62d775bdf764a1aa1bdc2d8fc96cd5c2e80e39f631c67e84364dcf85f5c9f8ce79a752071896819a0d510cf9701652486817c"),
+			SmRapdu:    utils.HexToBytes("990290008e0829d0e1ebbb61be7a9000"),
+			SmSsc:      utils.HexToBytes("00000000000000000000000000000002"),
+		},
+	}
+
+	if !reflect.DeepEqual(result, expResult) {
+		t.Fatalf("Result differs to expected")
+	}
+
+	// verify that evidence can be independently verified
+	verifyResult, err := VerifyEvidence(doc, result.Evidence)
+	if err != nil {
+		t.Errorf("VerifyEvidence unexpected error: %s", err)
+	}
+	if verifyResult == nil || !verifyResult.Success {
+		t.Errorf("VerifyEvidence expected success")
+	}
+
+	var smExp *iso7816.SecureMessaging
+	{
+		smExp, err = iso7816.NewSecureMessaging(cryptoutils.AES, utils.HexToBytes("AF0EEDB52E87B945FC5503B1C6875C1C"), utils.HexToBytes("CEB85BEDCECFF1DD1E25DFB672C4A5BF"))
+		if err != nil {
+			t.Errorf("Unable to setup smExp")
+		}
+
+		err = smExp.SetSSC(utils.HexToBytes("00000000000000000000000000000002"))
+		if err != nil {
+			t.Fatalf("Unexpected error: %s", err)
+		}
+	}
+
+	// verify the post Secure-Messaging state (as this truly indicates whether it worked)
+	var smAct *iso7816.SecureMessaging = nfc.SM().(*iso7816.SecureMessaging)
+	if !smExp.Equal(*smAct) {
+		t.Errorf("SM (Post) state differs to expected")
+	}
+}
+
+func TestChipAuthMY(t *testing.T) {
+	// CA test extracted from actual session with MY passport
+	// 		DG14 CA entry         : 0.4.0.127.0.7.2.2.3.2.1 (id-CA-ECDH-3DES-CBC-CBC)
+	//		DG14 Public Key params: Specified curve for 'brainpoolP256r1'
+	//
+	// NB no key-id is specified
+
+	dg14bytes := utils.HexToBytes("6E82016A3182016630820142060904007F000702020102308201333081EC06072A8648CE3D02013081E0020101302C06072A8648CE3D0101022100A9FB57DBA1EEA9BC3E660A909D838D726E3BF623D52620282013481D1F6E5377304404207D5A0975FC2C3057EEF67530417AFFE7FB8055C126DC5C6CE94A4B44F330B5D9042026DC5C6CE94A4B44F330B5D9BBD77CBF958416295CF7E1CE6BCCDC18FF8C07B60441048BD2AEB9CB7E57CB2C4B482FFC81B7AFB9DE27E1E3BD23C23A4453BD9ACE3262547EF835C3DAC4FD97F8461A14611DC9C27745132DED8E545C1D54C72F046997022100A9FB57DBA1EEA9BC3E660A909D838D718C397AA3B561A6F7901E0E82974856A702010103420004A04F85AFDFC316FB5E9F33F94CA45837D20D9D91AD5002307C3F124B6EF5B92565D018A6B7F69DB73976BFBB4278757405C64E96104D161649E8A94078EAEFCE300F060A04007F00070202030201020101300D060804007F0007020202020101")
+
+	var err error
+	var doc *document.Document = &document.Document{}
+
+	err = doc.NewDG(14, dg14bytes)
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+
+	var nfc *iso7816.NfcSession
+	{
+		var transceiver *iso7816.MockTransceiver = new(iso7816.MockTransceiver)
+
+		// MSE:Set AT
+		transceiver.AddReqRsp("0C2241A41D8711019D1E70C6F5EE06A7CA1E98FBF5C945C98E087AC379DC78702E6300", "990290008E08643C2C3AC66585E49000")
+		// General Authenticate
+		transceiver.AddReqRsp("0C86000058874901A9C6BF370C62AA43CA1EC9B97071727654822361DEB8BA4E5719AA05D8E86AA36164DFA5E506DBF60DC7418858179FD25DAC5E9E49393DDE37E29652444941B562142AB5F19AEA919701008E085083316637060C4D00", "87090108166157B375BC1E990290008E08FF8A254C50179F519000")
+		// Select EF (DG14)
+		transceiver.AddReqRsp("0CA4020C1587090106904D37288D69488E08A13B74E87B87E44600", "990290008E08C2BF01FDDD1D599D9000")
+
+		nfc = iso7816.NewNfcSession(transceiver)
+	}
+
+	// setup SM (and SSC)
+	sm, err := iso7816.NewSecureMessaging(cryptoutils.TDES, utils.HexToBytes("896de34a942c7076fec207207acb79c2"), utils.HexToBytes("d6c47ff4677ac8ae91cb49f4ce673432"))
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+
+	err = sm.SetSSC(utils.HexToBytes("9646c154bfb7be79"))
+	if err != nil {
+		t.Fatalf("Unexpected error: %s", err)
+	}
+
+	nfc.SetSecureMessaging(sm)
+
+	// setup static EC keys for test
+	getTestKeyGenEc := func() func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+		var idx int
+		return func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+			switch idx {
+			case 0:
+				keypair = cryptoutils.NewEcKeypair(
+					utils.HexToBytes("3a31f4e18418312fcb40f3efbe719182c046a9719e1ed8c376197aa9e8ed7465"),
+					utils.HexToBytes("3da6d3b923689b96aa65d744f1bd1537fcf1f8a5dd9bc6b01d7b30fc1812645b"),
+					utils.HexToBytes("510cb66bed899c67a802a7881313e4bca87055cde3cf615efdbadbb64bc32462"))
+			default:
+				t.Fatalf("Invalid key-gen index (idx:%1d)", idx)
+			}
+			idx++
+			return keypair
+		}
+	}
+
+	chipAuth := NewChipAuth(nfc, doc)
+
+	chipAuth.keyGeneratorEc = getTestKeyGenEc()
+
+	var result *document.ChipAuthResult
+
+	result, err = chipAuth.DoChipAuth()
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+
+	var expResult *document.ChipAuthResult = &document.ChipAuthResult{
+		Success: true,
+		Evidence: &document.ChipAuthEvidence{
+			TermPri:    utils.HexToBytes("3a31f4e18418312fcb40f3efbe719182c046a9719e1ed8c376197aa9e8ed7465"),
+			TermPubKey: utils.HexToBytes("043da6d3b923689b96aa65d744f1bd1537fcf1f8a5dd9bc6b01d7b30fc1812645b510cb66bed899c67a802a7881313e4bca87055cde3cf615efdbadbb64bc32462"),
+			SmRapdu:    utils.HexToBytes("990290008e08c2bf01fddd1d599d9000"),
+			SmSsc:      utils.HexToBytes("0000000000000002"),
+		},
+	}
+
+	if !reflect.DeepEqual(result, expResult) {
+		t.Fatalf("Result differs to expected")
+	}
+
+	// verify that evidence can be independently verified
+	verifyResult, err := VerifyEvidence(doc, result.Evidence)
+	if err != nil {
+		t.Errorf("VerifyEvidence unexpected error: %s", err)
+	}
+	if verifyResult == nil || !verifyResult.Success {
+		t.Errorf("VerifyEvidence expected success")
+	}
+
+	var smExp *iso7816.SecureMessaging
+	{
+		smExp, err = iso7816.NewSecureMessaging(cryptoutils.TDES, utils.HexToBytes("75b95468910849cdf1a1a2ae5452ce9b"), utils.HexToBytes("cd0bef85d5a82a7ae0fbc12368a41fef"))
+		if err != nil {
+			t.Errorf("Unable to setup smExp")
+		}
+
+		err = smExp.SetSSC(utils.HexToBytes("0000000000000002"))
+		if err != nil {
+			t.Fatalf("Unexpected error: %s", err)
+		}
+	}
+
+	// verify the post Secure-Messaging state (as this truly indicates whether it worked)
+	var smAct *iso7816.SecureMessaging = nfc.SM().(*iso7816.SecureMessaging)
+	if !smExp.Equal(*smAct) {
+		t.Errorf("SM (Post) state differs to expected")
+	}
+}
+
+func TestChipAuthFR(t *testing.T) {
+	// CA test extracted from actual session with FR passport
+	// 		DG14 CA entry         : *missing* (need to infer)
+	//		DG14 Public Key params: Specified curve for 'nist-P256'
+	//
+	// NB no key-id is specified
+
+	dg14bytes := utils.HexToBytes("6E82015E3182015A30820142060904007F000702020102308201333081EC06072A8648CE3D02013081E0020101302C06072A8648CE3D0101022100FFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF30440420FFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFC04205AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B0441046B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C2964FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5022100FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551020101034200048367FC170D90AD53A28C6526A9C7EC4F5C59C4F7F5D992583F951A1654B4D1D6332163A33D82CBF245154887A8812ED9A55C15AD9D5C5C463851875BBA9AEABD3012060A04007F0007020204020402010202010C")
+
+	var err error
+	var doc document.Document
+
+	err = doc.NewDG(14, dg14bytes)
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+
+	var nfc *iso7816.NfcSession
+	{
+		var transceiver *iso7816.MockTransceiver = new(iso7816.MockTransceiver)
+
+		// MSE:Set KAT
+		transceiver.AddReqRsp("0c2241a65d8751013ae386873df68bd7e9f8d7ab2e696ced29eeb8da78d502645b5e97d566361341e2eaa56318f6d84bf0bc44f7808afaf14798d16048aab03545f017f557d2cce9dee724f099e3d643abd0fb03e567d9b18e08f2d238dede5abbf100", "990290008e089666ac14d11e8c2c9000")
+		// Select EF (DG14)
+		transceiver.AddReqRsp("0ca4020c15870901db66e918fe3525f98e08d870008cea2ba80000", "990290008e08420dea0a913418ae9000")
+
+		nfc = iso7816.NewNfcSession(transceiver)
+	}
+
+	// setup SM (and SSC)
+	sm, err := iso7816.NewSecureMessaging(cryptoutils.AES, utils.HexToBytes("17da5d46e356f5b31c3d65b1369ef531ca811effc76967d2b62335e1ad9fe5cb"), utils.HexToBytes("5cb99a25e6081581fac80c8da621087939b6bde273f2f7c65693b3a0ea3051ed"))
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+
+	err = sm.SetSSC(utils.HexToBytes("000000000000000000000000000000c6"))
+	if err != nil {
+		t.Fatalf("Unexpected error: %s", err)
+	}
+
+	nfc.SetSecureMessaging(sm)
+
+	// setup static EC keys for test
+	getTestKeyGenEc := func() func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+		var idx int
+		return func(ec elliptic.Curve) (keypair cryptoutils.EcKeypair) {
+			switch idx {
+			case 0:
+				keypair = cryptoutils.NewEcKeypair(
+					utils.HexToBytes("d9c3b06a4dcb735351429403fcb56db520dc882512d775971f724d6112f96586"),
+					utils.HexToBytes("334f809c8842a4c9316c19e52a0d6ea0285996c40ff6db303cef72099198c8ad"),
+					utils.HexToBytes("5d6b46e93482de899533d06eac54c289df5aa1436a846fb9154100c5322439ea"))
+			default:
+				t.Fatalf("Invalid key-gen index (idx:%1d)", idx)
+			}
+			idx++
+			return keypair
+		}
+	}
+
+	chipAuth := NewChipAuth(nfc, &doc)
+
+	chipAuth.keyGeneratorEc = getTestKeyGenEc()
+
+	var result *document.ChipAuthResult
+
+	result, err = chipAuth.DoChipAuth()
+	if err != nil {
+		t.Errorf("Unexpected error: %s", err)
+	}
+
+	var expResult *document.ChipAuthResult = &document.ChipAuthResult{
+		Success: true,
+		Evidence: &document.ChipAuthEvidence{
+			TermPri:    utils.HexToBytes("d9c3b06a4dcb735351429403fcb56db520dc882512d775971f724d6112f96586"),
+			TermPubKey: utils.HexToBytes("04334f809c8842a4c9316c19e52a0d6ea0285996c40ff6db303cef72099198c8ad5d6b46e93482de899533d06eac54c289df5aa1436a846fb9154100c5322439ea"),
+			SmRapdu:    utils.HexToBytes("990290008e08420dea0a913418ae9000"),
+			SmSsc:      utils.HexToBytes("0000000000000002"),
+		},
+	}
+
+	if !reflect.DeepEqual(result, expResult) {
+		t.Fatalf("Result differs to expected")
+	}
+
+	// verify that evidence can be independently verified
+	verifyResult, err := VerifyEvidence(&doc, result.Evidence)
+	if err != nil {
+		t.Errorf("VerifyEvidence unexpected error: %s", err)
+	}
+	if verifyResult == nil || !verifyResult.Success {
+		t.Errorf("VerifyEvidence expected success")
+	}
+
+	var smExp *iso7816.SecureMessaging
+	{
+		smExp, err = iso7816.NewSecureMessaging(cryptoutils.TDES, utils.HexToBytes("8ae910a12991fbfe5e37c2c726a2df29"), utils.HexToBytes("1adac8970843d9bf8570737a04a8d50d"))
+		if err != nil {
+			t.Errorf("Unable to setup smExp")
+		}
+
+		err = smExp.SetSSC(utils.HexToBytes("0000000000000002"))
+		if err != nil {
+			t.Fatalf("Unexpected error: %s", err)
+		}
+	}
+
+	// verify the post Secure-Messaging state (as this truly indicates whether it worked)
+	var smAct *iso7816.SecureMessaging = nfc.SM().(*iso7816.SecureMessaging)
+	if !smExp.Equal(*smAct) {
+		t.Errorf("SM (Post) state differs to expected")
+	}
+}
+
+func TestInferCAInfoFromKey(t *testing.T) {
+	testCases := []struct {
+		dg14bytes    []byte
+		expError     bool
+		expCAInfo    *document.ChipAuthenticationInfo
+		expCAAlgInfo *CaAlgorithmInfo
+	}{
+		{
+			// NB infer not required, but need to ensure we check for the inferred OID (0.4.0.127.0.7.2.2.3.2.1)
+			dg14bytes:    utils.HexToBytes("6E82017E3182017A300D060804007F0007020202020101300F060A04007F000702020302040201013012060A04007F0007020204020402010202010D30820142060904007F000702020102308201333081EC06072A8648CE3D02013081E0020101302C06072A8648CE3D0101022100A9FB57DBA1EEA9BC3E660A909D838D726E3BF623D52620282013481D1F6E5377304404207D5A0975FC2C3057EEF67530417AFFE7FB8055C126DC5C6CE94A4B44F330B5D9042026DC5C6CE94A4B44F330B5D9BBD77CBF958416295CF7E1CE6BCCDC18FF8C07B60441048BD2AEB9CB7E57CB2C4B482FFC81B7AFB9DE27E1E3BD23C23A4453BD9ACE3262547EF835C3DAC4FD97F8461A14611DC9C27745132DED8E545C1D54C72F046997022100A9FB57DBA1EEA9BC3E660A909D838D718C397AA3B561A6F7901E0E82974856A70201010342000459862118B22439FE7CF09B371CE559783EEF329DF3160F97D63178AFEFB35C499949E15C960635253A6E1A213C34B6B3B5AD61E3F4CE25B498E66E0E87D27C47"),
+			expError:     false,
+			expCAInfo:    &document.ChipAuthenticationInfo{Protocol: asn1.ObjectIdentifier{0, 4, 0, 127, 0, 7, 2, 2, 3, 2, 1}, Version: 1},
+			expCAAlgInfo: &CaAlgorithmInfo{oid.OidPkEcdh, cryptoutils.TDES, 112, 2112},
+		},
+		{
+			// no CA information - expect success but without CAInfo/CAAlgInfo
+			dg14bytes:    utils.HexToBytes("6E1631143012060A04007F0007020204020402010202010D"),
+			expError:     false,
+			expCAInfo:    nil,
+			expCAAlgInfo: nil,
+		},
+	}
+	for _, tc := range testCases {
+		dg14, err := document.NewDG14(tc.dg14bytes)
+		if err != nil {
+			t.Errorf("Unexpected error: %s", err)
+		}
+
+		caInfo, caAlgInfo, err := inferCAInfoFromKey(dg14.SecInfos.ChipAuthPubKeyInfos)
+
+		if tc.expError {
+			if err == nil {
+				t.Errorf("Error expected")
+			}
+		} else {
+			if err != nil {
+				t.Errorf("Unexpected error: %s", err)
+			}
+
+			if !reflect.DeepEqual(tc.expCAInfo, caInfo) {
+				t.Errorf("CAInfo differs to expected (Act:%+v) (Exp:%+v)", caInfo, tc.expCAInfo)
+			}
+
+			if !reflect.DeepEqual(tc.expCAAlgInfo, caAlgInfo) {
+				t.Errorf("CAAlgInfo differs to expected (Act:%+v) (Exp:%+v)", caAlgInfo, tc.expCAAlgInfo)
+			}
+		}
+	}
+}
+
+func TestInferCAInfoFromKeyProtocol(t *testing.T) {
+	testCases := []struct {
+		protocol  asn1.ObjectIdentifier
+		expError  bool
+		expCAInfo *document.ChipAuthenticationInfo
+	}{
+		{
+			// error: DH
+			protocol:  oid.OidPkDh,
+			expError:  false,
+			expCAInfo: &document.ChipAuthenticationInfo{Protocol: oid.OidCaDh3DesCbcCbc, Version: 1},
+		},
+		{
+			// error: ECDH
+			protocol:  oid.OidPkEcdh,
+			expError:  false,
+			expCAInfo: &document.ChipAuthenticationInfo{Protocol: oid.OidCaEcdh3DesCbcCbc, Version: 1},
+		},
+		{
+			// error: invalid protocol
+			protocol: oid.OidPk,
+			expError: true,
+		},
+	}
+	for _, tc := range testCases {
+		caInfo, err := inferCAInfoFromKeyProtocol(tc.protocol)
+
+		if tc.expError {
+			if err == nil {
+				t.Errorf("Error expected")
+			}
+		} else {
+			if err != nil {
+				t.Errorf("Unexpected error: %s", err)
+			}
+
+			if !reflect.DeepEqual(tc.expCAInfo, caInfo) {
+				t.Errorf("CAInfo differs to expected (Act:%+v) (Exp:%+v)", caInfo, tc.expCAInfo)
+			}
+		}
+	}
+}
+
+func TestSelectChipAuthParams(t *testing.T) {
+	testCases := []struct {
+		name    string
+		dg14hex string
+	}{
+		{
+			// resolveCAInfo fails: ChipAuthInfo has an OID under id-CA-ECDH that is not in the alg lookup
+			// OID 0.4.0.127.0.7.2.2.3.2.0 = 04 00 7F 00 07 02 02 03 02 00, version 1 = 02 01 01
+			name:    "resolveCAInfo error (invalid CA OID)",
+			dg14hex: "6E133111300F060A04007F00070202030200020101",
+		},
+		{
+			// selectCAPubKeyInfo fails: valid ChipAuthInfo (id-CA-ECDH-AES-CBC-CMAC-128) but no ChipAuthPubKeyInfo present
+			name:    "selectCAPubKeyInfo error (no matching public key)",
+			dg14hex: "6E133111300F060A04007F00070202030202020101",
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			doc := &document.Document{}
+			err := doc.NewDG(14, utils.HexToBytes(tc.dg14hex))
+			if err != nil {
+				t.Fatalf("unexpected error setting up DG14: %s", err)
+			}
+
+			_, err = selectChipAuthParams(doc)
+			if err == nil {
+				t.Error("expected error but got nil")
+			}
+		})
+	}
+}
+
+// Regression for a nightly fuzz crash (FuzzDoChipAuth): a ChipAuthInfo with a KeyId
+// alongside a matching public key that omits its (optional) KeyId used to panic.
+func TestSelectCAPubKeyInfoPubKeyWithoutKeyId(t *testing.T) {
+	caInfo := &document.ChipAuthenticationInfo{Protocol: oid.OidCaEcdhAesCbcCmac128, Version: 1, KeyId: big.NewInt(1)}
+	caAlgInfo := caAlgInfoLookup[oid.OidCaEcdhAesCbcCmac128.String()]
+
+	doc := &document.Document{}
+	doc.Mf.Lds1.Dg14 = &document.DG14{SecInfos: &document.SecurityInfos{
+		ChipAuthPubKeyInfos: []document.ChipAuthenticationPublicKeyInfo{{Protocol: oid.OidPkEcdh}},
+	}}
+
+	pubKey, err := selectCAPubKeyInfo(caInfo, &caAlgInfo, doc)
+	if err == nil {
+		t.Errorf("expected error but got nil (pubKey:%v)", pubKey)
+	}
+}
+
+func TestExecuteCA(t *testing.T) {
+	nfc := iso7816.NewNfcSession(&iso7816.StaticTransceiver{})
+	doc := &document.Document{}
+	chipAuth := NewChipAuth(nfc, doc)
+
+	t.Run("DH not supported", func(t *testing.T) {
+		params := &ChipAuthParams{
+			Info:    &document.ChipAuthenticationInfo{Protocol: oid.OidCaDh3DesCbcCbc},
+			AlgInfo: &CaAlgorithmInfo{targetOid: oid.OidPkDh},
+			PubKeyInfo: &document.ChipAuthenticationPublicKeyInfo{
+				Protocol: oid.OidPkDh,
+			},
+		}
+		_, err := chipAuth.executeCA(params)
+		if err == nil {
+			t.Error("expected error for DH key type")
+		}
+	})
+
+	t.Run("unknown key type", func(t *testing.T) {
+		params := &ChipAuthParams{
+			PubKeyInfo: &document.ChipAuthenticationPublicKeyInfo{
+				Protocol: oid.OidPk,
+			},
+		}
+		_, err := chipAuth.executeCA(params)
+		if err == nil {
+			t.Error("expected error for unknown key type")
+		}
+	})
+}
+
+func TestVerifyEvidence(t *testing.T) {
+	// use AT test data to construct valid evidence, then test various invalid inputs
+	dg14bytes := utils.HexToBytes("6E82017E3182017A300D060804007F0007020202020101300F060A04007F000702020302020201013012060A04007F0007020204020202010202010D30820142060904007F000702020102308201333081EC06072A8648CE3D02013081E0020101302C06072A8648CE3D0101022100A9FB57DBA1EEA9BC3E660A909D838D726E3BF623D52620282013481D1F6E5377304404207D5A0975FC2C3057EEF67530417AFFE7FB8055C126DC5C6CE94A4B44F330B5D9042026DC5C6CE94A4B44F330B5D9BBD77CBF958416295CF7E1CE6BCCDC18FF8C07B60441048BD2AEB9CB7E57CB2C4B482FFC81B7AFB9DE27E1E3BD23C23A4453BD9ACE3262547EF835C3DAC4FD97F8461A14611DC9C27745132DED8E545C1D54C72F046997022100A9FB57DBA1EEA9BC3E660A909D838D718C397AA3B561A6F7901E0E82974856A7020101034200041983917269AC877C0B61544C2C022000D2A5ABA723E2D80141E648B40911DC3459761F27480E4B57181A53D8FE1190EA86C939AC14363178CAFFC621F0F905C3")
+
+	doc := &document.Document{}
+	if err := doc.NewDG(14, dg14bytes); err != nil {
+		t.Fatalf("Unexpected error: %s", err)
+	}
+
+	// valid evidence captured from AT test (SM RAPDU for Select EF DG14)
+	validEvidence := &document.ChipAuthEvidence{
+		TermPri:    utils.HexToBytes("80EBAFC8A51BECD4D90BB640EE38C9FD5C12748D28AAA37096B98C4533C4F5F5"),
+		TermPubKey: utils.HexToBytes("044827C781BE1AC7A00B351214FD783AC76D99E831A6316C8FD6DE7BD96CFA31DA06B6B57BA380789729F4A028212A768C49BF5F97D98B1DB12BEEC1A1CD324FB2"),
+		SmRapdu:    utils.HexToBytes("990290008E0803C4B125B4218CEF9000"),
+		SmSsc:      utils.HexToBytes("00000000000000000000000000000002"),
+	}
+
+	t.Run("nil evidence", func(t *testing.T) {
+		_, err := VerifyEvidence(doc, nil)
+		if err == nil {
+			t.Error("expected error for nil evidence")
+		}
+	})
+
+	t.Run("empty TermPri", func(t *testing.T) {
+		e := &document.ChipAuthEvidence{
+			TermPri:    nil,
+			TermPubKey: validEvidence.TermPubKey,
+			SmRapdu:    validEvidence.SmRapdu,
+		}
+		_, err := VerifyEvidence(doc, e)
+		if err == nil {
+			t.Error("expected error for empty TermPri")
+		}
+	})
+
+	t.Run("empty SmRapdu", func(t *testing.T) {
+		e := &document.ChipAuthEvidence{
+			TermPri:    validEvidence.TermPri,
+			TermPubKey: validEvidence.TermPubKey,
+			SmRapdu:    nil,
+		}
+		_, err := VerifyEvidence(doc, e)
+		if err == nil {
+			t.Error("expected error for empty SmRapdu")
+		}
+	})
+
+	t.Run("oversized field", func(t *testing.T) {
+		e := &document.ChipAuthEvidence{
+			TermPri:    validEvidence.TermPri,
+			TermPubKey: validEvidence.TermPubKey,
+			SmRapdu:    make([]byte, maxEvidenceFieldLen+1),
+		}
+		_, err := VerifyEvidence(doc, e)
+		if err == nil {
+			t.Error("expected error for oversized SmRapdu")
+		}
+	})
+
+	t.Run("wrong private key", func(t *testing.T) {
+		e := &document.ChipAuthEvidence{
+			TermPri:    utils.HexToBytes("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"),
+			TermPubKey: validEvidence.TermPubKey,
+			SmRapdu:    validEvidence.SmRapdu,
+		}
+		_, err := VerifyEvidence(doc, e)
+		if err == nil {
+			t.Error("expected error for wrong private key")
+		}
+	})
+
+	t.Run("non-9000 status", func(t *testing.T) {
+		e := &document.ChipAuthEvidence{
+			TermPri:    validEvidence.TermPri,
+			TermPubKey: validEvidence.TermPubKey,
+			SmRapdu:    utils.HexToBytes("990269828E0870AD2E8835E91DEA6982"),
+		}
+		_, err := VerifyEvidence(doc, e)
+		if err == nil {
+			t.Error("expected error for non-9000 RAPDU status")
+		}
+	})
+
+	t.Run("corrupted SmRapdu", func(t *testing.T) {
+		corrupted := make([]byte, len(validEvidence.SmRapdu))
+		copy(corrupted, validEvidence.SmRapdu)
+		corrupted[len(corrupted)-3] ^= 0xFF
+		e := &document.ChipAuthEvidence{
+			TermPri:    validEvidence.TermPri,
+			TermPubKey: validEvidence.TermPubKey,
+			SmRapdu:    corrupted,
+		}
+		_, err := VerifyEvidence(doc, e)
+		if err == nil {
+			t.Error("expected error for corrupted SmRapdu")
+		}
+	})
+
+	t.Run("tampered SmSsc", func(t *testing.T) {
+		corrupted := make([]byte, len(validEvidence.SmSsc))
+		copy(corrupted, validEvidence.SmSsc)
+		corrupted[len(corrupted)-1] ^= 0xFF
+		e := &document.ChipAuthEvidence{
+			TermPri:    validEvidence.TermPri,
+			TermPubKey: validEvidence.TermPubKey,
+			SmRapdu:    validEvidence.SmRapdu,
+			SmSsc:      corrupted,
+		}
+		_, err := VerifyEvidence(doc, e)
+		if err == nil {
+			t.Error("expected error for tampered SmSsc")
+		}
+	})
+
+	t.Run("oversized SmSsc does not panic", func(t *testing.T) {
+		// SmSsc wider than the algorithm's SSC (8 bytes for TDES) used to panic in
+		// big.Int.FillBytes (found by fuzzing FuzzVerifyEvidence); must error cleanly.
+		e := &document.ChipAuthEvidence{
+			TermPri:    validEvidence.TermPri,
+			TermPubKey: validEvidence.TermPubKey,
+			SmRapdu:    validEvidence.SmRapdu,
+			SmSsc:      make([]byte, 20), // wider than the 8-byte TDES SSC
+		}
+		for i := range e.SmSsc {
+			e.SmSsc[i] = 0xFF
+		}
+		_, err := VerifyEvidence(doc, e)
+		if err == nil {
+			t.Error("expected error for oversized SmSsc")
+		}
+	})
+
+	t.Run("mismatched TermPubKey", func(t *testing.T) {
+		// chip public key from DG14 — a valid curve point, but does not correspond to validEvidence.TermPri
+		chipPubKey := utils.HexToBytes("041983917269AC877C0B61544C2C022000D2A5ABA723E2D80141E648B40911DC3459761F27480E4B57181A53D8FE1190EA86C939AC14363178CAFFC621F0F905C3")
+		e := &document.ChipAuthEvidence{
+			TermPri:    validEvidence.TermPri,
+			TermPubKey: chipPubKey,
+			SmRapdu:    validEvidence.SmRapdu,
+		}
+		_, err := VerifyEvidence(doc, e)
+		if err == nil {
+			t.Error("expected error for mismatched TermPubKey")
+		}
+	})
+
+	t.Run("valid evidence", func(t *testing.T) {
+		result, err := VerifyEvidence(doc, validEvidence)
+		if err != nil {
+			t.Errorf("unexpected error: %s", err)
+		}
+		if result == nil || !result.Success {
+			t.Error("expected success")
+		}
+		if result.Evidence == nil {
+			t.Error("expected evidence in result")
+		}
+	})
+}
+
+func TestAlgInfo(t *testing.T) {
+	testCases := []struct {
+		protocol   asn1.ObjectIdentifier
+		expError   bool
+		expAlgInfo *CaAlgorithmInfo
+	}{
+		{
+			// ok
+			protocol:   oid.OidCaDh3DesCbcCbc,
+			expError:   false,
+			expAlgInfo: &CaAlgorithmInfo{oid.OidPkDh, cryptoutils.TDES, 112, 1112},
+		},
+		{
+			// ok
+			protocol:   oid.OidCaDhAesCbcCmac128,
+			expError:   false,
+			expAlgInfo: &CaAlgorithmInfo{oid.OidPkDh, cryptoutils.AES, 128, 1128},
+		},
+		{
+			// ok
+			protocol:   oid.OidCaDhAesCbcCmac192,
+			expError:   false,
+			expAlgInfo: &CaAlgorithmInfo{oid.OidPkDh, cryptoutils.AES, 192, 1192},
+		},
+		{
+			// ok
+			protocol:   oid.OidCaDhAesCbcCmac256,
+			expError:   false,
+			expAlgInfo: &CaAlgorithmInfo{oid.OidPkDh, cryptoutils.AES, 256, 1256},
+		},
+		{
+			// ok
+			protocol:   oid.OidCaEcdh3DesCbcCbc,
+			expError:   false,
+			expAlgInfo: &CaAlgorithmInfo{oid.OidPkEcdh, cryptoutils.TDES, 112, 2112},
+		},
+		{
+			// ok
+			protocol:   oid.OidCaEcdhAesCbcCmac128,
+			expError:   false,
+			expAlgInfo: &CaAlgorithmInfo{oid.OidPkEcdh, cryptoutils.AES, 128, 2128},
+		},
+		{
+			// ok
+			protocol:   oid.OidCaEcdhAesCbcCmac192,
+			expError:   false,
+			expAlgInfo: &CaAlgorithmInfo{oid.OidPkEcdh, cryptoutils.AES, 192, 2192},
+		},
+		{
+			// ok
+			protocol:   oid.OidCaEcdhAesCbcCmac256,
+			expError:   false,
+			expAlgInfo: &CaAlgorithmInfo{oid.OidPkEcdh, cryptoutils.AES, 256, 2256},
+		},
+		{
+			// error (invalid protocol)
+			protocol: oid.OidCa,
+			expError: true,
+		},
+	}
+	for _, tc := range testCases {
+		algInfo, err := algInfo(tc.protocol)
+
+		if tc.expError {
+			if err == nil {
+				t.Errorf("Error expected")
+			}
+		} else {
+			if err != nil {
+				t.Errorf("Unexpected error: %s", err)
+			}
+
+			if !reflect.DeepEqual(tc.expAlgInfo, algInfo) {
+				t.Errorf("AlgInfo differs to expected (Act:%+v) (Exp:%+v)", algInfo, tc.expAlgInfo)
+			}
+		}
+	}
+}
+
+// abortingOnExtendedLeTransceiver models a chip that rejects an extended Le on GENERAL AUTHENTICATE
+// with 6700 and aborts the protocol in progress, answering 6985 until MSE:Set AT is re-sent.
+// It answers by INS, so it works without secure messaging.
+type abortingOnExtendedLeTransceiver struct {
+	aborted bool
+	ins     []byte
+}
+
+func (t *abortingOnExtendedLeTransceiver) Transceive(_, ins, _, _ int, _ []byte, le int, _ []byte) []byte {
+	t.ins = append(t.ins, byte(ins))
+	switch {
+	case ins == int(iso7816.INS_MANAGE_SE):
+		t.aborted = false
+		return utils.HexToBytes("9000")
+	case ins == int(iso7816.INS_GENERAL_AUTHENTICATE) && le > 256:
+		t.aborted = true
+		return utils.HexToBytes("6700")
+	case ins == int(iso7816.INS_GENERAL_AUTHENTICATE) && t.aborted:
+		return utils.HexToBytes("6985")
+	case ins == int(iso7816.INS_GENERAL_AUTHENTICATE):
+		return utils.HexToBytes("7C009000")
+	}
+	return utils.HexToBytes("6A82")
+}
+
+// Chip Authentication must restart from MSE:Set AT (not just resend GENERAL AUTHENTICATE) when the
+// chip rejects an extended Le. Uses the AT passport's DG14 (id-CA-ECDH-AES-CBC-CMAC-128) without
+// secure messaging, so CA itself can't complete (the confirming SELECT has no valid SM response):
+// this checks the APDU sequence up to that point.
+func TestChipAuthRestartsAfterExtendedLeRejected(t *testing.T) {
+	doc := chipAuthATDG14(t)
+
+	transceiver := &abortingOnExtendedLeTransceiver{}
+	nfc := iso7816.NewNfcSession(transceiver)
+	nfc.SetMaxLe(65536)
+
+	chipAuth := NewChipAuth(nfc, doc)
+	chipAuth.keyGeneratorEc = func(ec elliptic.Curve) cryptoutils.EcKeypair {
+		return cryptoutils.NewEcKeypair(
+			utils.HexToBytes("80EBAFC8A51BECD4D90BB640EE38C9FD5C12748D28AAA37096B98C4533C4F5F5"),
+			utils.HexToBytes("4827C781BE1AC7A00B351214FD783AC76D99E831A6316C8FD6DE7BD96CFA31DA"),
+			utils.HexToBytes("06B6B57BA380789729F4A028212A768C49BF5F97D98B1DB12BEEC1A1CD324FB2"))
+	}
+
+	_, _ = chipAuth.DoChipAuth()
+
+	// MSE:Set AT, GA (extended Le) -> 6700, then restart: MSE:Set AT, GA (short Le)
+	if len(transceiver.ins) < 4 || !bytes.Equal(transceiver.ins[:4], []byte{0x22, 0x86, 0x22, 0x86}) {
+		t.Fatalf("APDU sequence (INS) = %x, want prefix 22862286", transceiver.ins)
+	}
+	for _, e := range nfc.ApduLog().Entries[:4] {
+		if bytes.Equal(e.Rx, utils.HexToBytes("6985")) {
+			t.Errorf("GENERAL AUTHENTICATE was resent without restarting CA (got 6985)")
+		}
+	}
+}
+
+// A chip rejecting MSE:Set AT fails Chip Authentication with that error (no restart).
+func TestChipAuthMseSetATRejected(t *testing.T) {
+	at := chipAuthATDG14(t)
+	nfc := iso7816.NewNfcSession(&iso7816.StaticTransceiver{RApdu: utils.HexToBytes("6A80")})
+
+	chipAuth := NewChipAuth(nfc, at)
+	chipAuth.keyGeneratorEc = func(ec elliptic.Curve) cryptoutils.EcKeypair {
+		return cryptoutils.NewEcKeypair(
+			utils.HexToBytes("80EBAFC8A51BECD4D90BB640EE38C9FD5C12748D28AAA37096B98C4533C4F5F5"),
+			utils.HexToBytes("4827C781BE1AC7A00B351214FD783AC76D99E831A6316C8FD6DE7BD96CFA31DA"),
+			utils.HexToBytes("06B6B57BA380789729F4A028212A768C49BF5F97D98B1DB12BEEC1A1CD324FB2"))
+	}
+
+	result, _ := chipAuth.DoChipAuth()
+	if result != nil && result.Success {
+		t.Errorf("expected Chip Authentication to fail")
+	}
+	if n := len(nfc.ApduLog().Entries); n != 1 {
+		t.Errorf("expected 1 APDU (MSE:Set AT, no restart), got %d", n)
+	}
+}
+
+// chipAuthATDG14 returns a document holding the AT passport's DG14 (see TestChipAuthAT).
+func chipAuthATDG14(t *testing.T) *document.Document {
+	t.Helper()
+	doc := &document.Document{}
+	if err := doc.NewDG(14, utils.HexToBytes("6E82017E3182017A300D060804007F0007020202020101300F060A04007F000702020302020201013012060A04007F0007020204020202010202010D30820142060904007F000702020102308201333081EC06072A8648CE3D02013081E0020101302C06072A8648CE3D0101022100A9FB57DBA1EEA9BC3E660A909D838D726E3BF623D52620282013481D1F6E5377304404207D5A0975FC2C3057EEF67530417AFFE7FB8055C126DC5C6CE94A4B44F330B5D9042026DC5C6CE94A4B44F330B5D9BBD77CBF958416295CF7E1CE6BCCDC18FF8C07B60441048BD2AEB9CB7E57CB2C4B482FFC81B7AFB9DE27E1E3BD23C23A4453BD9ACE3262547EF835C3DAC4FD97F8461A14611DC9C27745132DED8E545C1D54C72F046997022100A9FB57DBA1EEA9BC3E660A909D838D718C397AA3B561A6F7901E0E82974856A7020101034200041983917269AC877C0B61544C2C022000D2A5ABA723E2D80141E648B40911DC3459761F27480E4B57181A53D8FE1190EA86C939AC14363178CAFFC621F0F905C3")); err != nil {
+		t.Fatalf("Unexpected error: %s", err)
+	}
+	return doc
+}

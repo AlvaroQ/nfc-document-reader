@@ -1,0 +1,8 @@
+framework module "Facade" {
+	header "ref.h"
+    header "GmrtdFacade.objc.h"
+    header "Universe.objc.h"
+    header "Facade.h"
+
+    export *
+}
